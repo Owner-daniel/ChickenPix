@@ -1,5 +1,6 @@
 package br.com.chiken_pix_back.chikenpix.model;
 
+import br.com.chiken_pix_back.chikenpix.enumerations.StatusChavePix;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoChavePix;
 import br.com.chiken_pix_back.chikenpix.exception.*;
 import br.com.chiken_pix_back.chikenpix.repository.ChavePixRepository;
@@ -64,6 +65,11 @@ public class Banco {
     }
 
     public ContaBancaria buscarConta(String chave) {
+        ChavePix chavePix = chaves.findByChave(chave)
+                .orElseThrow(() -> new ChaveNaoEncontradaException("Chave Pix não encontrada"));
+        if (chavePix.getStatus() == StatusChavePix.SUSPENSA){
+            throw new ChaveSuspensaException("Chave Pix suspensa");
+        }
         return chaves.findByChave(chave)
                 .map(ChavePix::getContaBancaria)
                 .orElse(null);
@@ -176,6 +182,13 @@ public class Banco {
         ContaBancaria conta = getConta(numConta);
         conta.rmChavePix(tipo);
         return tipo;
+    }
+
+    public void suspenderChavePix(String numeroConta, TipoChavePix tipo) {
+        ContaBancaria conta = getConta(numeroConta);
+        ChavePix chave = conta.buscarChavePix(tipo);
+        chave.suspenderChave();
+        chaves.save(chave);
     }
 
     public void addTransacao(Transacao transacao) {

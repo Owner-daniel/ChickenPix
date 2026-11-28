@@ -1,7 +1,6 @@
 package br.com.chiken_pix_back.chikenpix.service;
 
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoTransacao;
-import br.com.chiken_pix_back.chikenpix.exception.ChaveNaoEncontradaException;
 import br.com.chiken_pix_back.chikenpix.exception.ContaBloqueadaSuspeitaFraudeException;
 import br.com.chiken_pix_back.chikenpix.exception.SenhaPixIncorretaException;
 import br.com.chiken_pix_back.chikenpix.exception.ValorPixInvalidoException;
@@ -56,12 +55,6 @@ public class PixService {
         }
 
         ContaBancaria destino = banco.buscarConta(chaveDestino);
-
-        if (destino == null) {
-            throw new ChaveNaoEncontradaException(
-                    "Error: Chave Pix não encontrada."
-            );
-        }
 
         Transacao transacao = new Transacao(
                 origem,

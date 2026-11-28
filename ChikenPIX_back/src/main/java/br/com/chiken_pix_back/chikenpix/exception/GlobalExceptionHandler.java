@@ -134,4 +134,11 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.CONFLICT)
                 .body("Error: Registro duplicado (e-mail, CPF, CNPJ ou chave Pix já cadastrado).");
     }
+
+    @ExceptionHandler(ChaveSuspensaException.class)
+    public ResponseEntity<String> tratarChaveSuspensa() {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body("Error: A chave pix informada está suspensa.");
+    }
 }
