@@ -49,4 +49,23 @@ public class ChavePixController {
     public void removerChavePix(@RequestBody RemoverChavePixRequest req) {
         banco.removerChavePix(req.getTipo(), req.getNumConta());
     }
+
+    @PatchMapping("/{numeroConta}/{tipo}/suspender")
+    public void suspenderChavePix(
+            @PathVariable String numeroConta,
+            @PathVariable String tipo
+    ) {
+        TipoChavePix tipoChave = switch (tipo.toLowerCase()) {
+            case "email" -> TipoChavePix.EMAIL;
+            case "telefone" -> TipoChavePix.TELEFONE;
+            case "cpf" -> TipoChavePix.CPF;
+            case "cnpj" -> TipoChavePix.CNPJ;
+            case "aleatoria" -> TipoChavePix.ALEATORIA;
+            default -> throw new IllegalArgumentException(
+                    "Tipo de chave Pix inválido: " + tipo
+            );
+        };
+
+        banco.suspenderChavePix(numeroConta, tipoChave);
+    }
 }
