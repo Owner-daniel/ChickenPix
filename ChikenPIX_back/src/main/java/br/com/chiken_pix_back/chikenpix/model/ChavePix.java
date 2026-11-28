@@ -1,5 +1,7 @@
 package br.com.chiken_pix_back.chikenpix.model;
 
+import br.com.chiken_pix_back.chikenpix.enumerations.StatusChavePix;
+import br.com.chiken_pix_back.chikenpix.enumerations.StatusConta;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoChavePix;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -29,6 +31,10 @@ public class ChavePix {
     @JsonIgnore
     private ContaBancaria contaBancaria;
 
+    @Enumerated(EnumType.STRING)
+    @Getter
+    private StatusChavePix status;
+
     protected ChavePix() {}
 
     public ChavePix(TipoChavePix tipoChave, String chave, ContaBancaria contaBancaria) {
@@ -36,5 +42,10 @@ public class ChavePix {
         this.chave = chave;
         this.contaBancaria = contaBancaria;
         // sem gerar id manualmente — o banco gera sozinho (BIGSERIAL)
+        this.status = StatusChavePix.ATIVA;
+    }
+
+    public void suspenderChave(){
+        this.status = StatusChavePix.SUSPENSA;
     }
 }
