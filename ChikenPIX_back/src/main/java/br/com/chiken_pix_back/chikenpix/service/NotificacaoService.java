@@ -6,6 +6,7 @@ import br.com.chiken_pix_back.chikenpix.model.Notificacao;
 import br.com.chiken_pix_back.chikenpix.model.Transacao;
 import br.com.chiken_pix_back.chikenpix.model.Usuario;
 import br.com.chiken_pix_back.chikenpix.repository.NotificacaoRepository;
+import jakarta.transaction.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -35,4 +36,20 @@ public class NotificacaoService {
                 : usuario.getTelefone();
         notificacoes.save(new Notificacao(transacaoId, usuario.getCanalNotificacao(), destino, mensagem));
     }
+
+    public List<Notificacao> listarEnviadas(String numeroConta) {
+        Usuario u = banco.getConta(numeroConta).getUsuario();
+        return notificacoes.findByDestinoInOrderByCriadaEmDesc(List.of(u.getEmail(), u.getTelefone()));
+    }
+
+    @Transactional
+    public CanalNotificacao definirCanal(String numeroConta, CanalNotificacao canal) {
+        if (canal == null) {
+            throw new IllegalArgumentException("Error: Canal de notificação inválido.");
+        }
+        Usuario u = banco.getConta(numeroConta).getUsuario();
+        u.setCanalNotificacao(canal);
+        return canal;
+    }
+
 }
