@@ -84,9 +84,6 @@ public class Transacao {
     }
 
     public void cancelar() {
-        if (this.status != StatusTransacao.PENDENTE) {
-            throw new StatusInvalidoException("Somente transações pendentes podem ser canceladas!");
-        }
         if (this.status != StatusTransacao.PENDENTE && this.status != StatusTransacao.AGENDADA) {
             throw new StatusInvalidoException("Somente transações pendentes ou agendadas podem ser canceladas!");
         }
