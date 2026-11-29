@@ -181,9 +181,33 @@ export default function Home() {
                 visible={perfilVisible}
                 onClose={() => setPerfilVisible(false)}
                 usuario={{
-                    nome: nomeCompletoUsuario,
-                    agencia: conta?.numeroAgencia || '',
-                    conta: numeroContaParaRota,
+                    nome:
+                        sessao?.nome ||
+                        sessao?.usuario?.nome ||
+                        conta?.usuario?.nome ||
+                        conta?.nomeTitular ||
+                        nomeCompletoUsuario,
+                    documento:
+                        sessao?.cpf ||
+                        sessao?.cnpj ||
+                        sessao?.usuario?.cpf ||
+                        sessao?.usuario?.cnpj ||
+                        '',
+                    email: sessao?.email || sessao?.usuario?.email || '',
+                    telefone: sessao?.telefone || sessao?.usuario?.telefone || '',
+                    agencia:
+                        conta?.numeroAgencia ||
+                        sessao?.conta?.numeroAgencia ||
+                        '',
+                    conta:
+                        conta?.numeroConta ||
+                        sessao?.conta?.numeroConta ||
+                        numeroContaParaRota ||
+                        '',
+                    instituicao:
+                        conta?.nomeBanco ||
+                        sessao?.conta?.nomeBanco ||
+                        '',
                 }}
             />
         </SafeAreaView>

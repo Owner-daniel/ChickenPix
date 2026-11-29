@@ -11,9 +11,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 export default function MeusDadosModal({ visible, onClose, usuario }) {
+    const documentoUsuario =
+        usuario?.documento || usuario?.cpf || usuario?.cnpj || '';
+
     const dadosExibicao = [
         { label: 'Nome completo', valor: usuario?.nome || 'Beatriz Nogueira' },
-        { label: 'CPF / CNPJ', valor: usuario?.documento || '619.482.735-09' },
+        { label: 'CPF / CNPJ', valor: documentoUsuario || '619.482.735-09' },
         { label: 'E-mail', valor: usuario?.email || 'beatriz.nogueira08@email.com' },
         { label: 'Telefone', valor: usuario?.telefone || '(88) 99635-1428' },
         { label: 'Agência', valor: usuario?.agencia || '0001' },
