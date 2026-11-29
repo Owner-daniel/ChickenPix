@@ -2,6 +2,7 @@ package br.com.chiken_pix_back.chikenpix.model;
 
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusChavePix;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoChavePix;
+import br.com.chiken_pix_back.chikenpix.enumerations.TipoTransacao;
 import br.com.chiken_pix_back.chikenpix.exception.*;
 import br.com.chiken_pix_back.chikenpix.repository.ChavePixRepository;
 import br.com.chiken_pix_back.chikenpix.repository.ContaBancariaRepository;
@@ -79,6 +80,13 @@ public class Banco {
         ContaBancaria conta = getConta(numeroConta);
         conta.bloquearPorSuspeitaDeFraude();
         contas.save(conta);
+    }
+
+    @Transactional
+    public ContaBancaria desbloquearConta(String numeroConta) {
+        ContaBancaria conta = getConta(numeroConta);
+        conta.desbloquear();
+        return contas.save(conta);
     }
 
     public void removerUsuario(String id) {
@@ -220,6 +228,39 @@ public class Banco {
 
         transacao.concluir();
         transacoes.save(transacao);
+    }
+
+    @Transactional
+    public Transacao estornarTransacao(String transacaoId) {
+        Transacao original = transacoes.findById(transacaoId)
+                .orElseThrow(() -> new IllegalArgumentException("Error: Transação não encontrada."));
+
+        ContaBancaria pagadorOriginal = original.getOrigem();
+        ContaBancaria recebedorOriginal = original.getDestino();
+
+        if (pagadorOriginal == null || recebedorOriginal == null) {
+            throw new IllegalArgumentException("Error: Transação inválida para estorno.");
+        }
+
+        // Valida status antes de movimentar saldos
+        original.estornar();
+
+        // Devolve o dinheiro: debita de quem recebeu e credita em quem enviou
+        recebedorOriginal.debitar(original.getValor());
+        pagadorOriginal.creditar(original.getValor());
+
+        Transacao registroEstorno = new Transacao(
+                recebedorOriginal,
+                pagadorOriginal,
+                original.getValor(),
+                TipoTransacao.ESTORNO
+        );
+        registroEstorno.concluir();
+
+        contas.save(recebedorOriginal);
+        contas.save(pagadorOriginal);
+        transacoes.save(original);
+        return transacoes.save(registroEstorno);
     }
 
     public List<Transacao> listarTransacoes() {

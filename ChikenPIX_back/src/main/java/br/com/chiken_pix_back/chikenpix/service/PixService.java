@@ -46,6 +46,22 @@ public class PixService {
             BigDecimal valor,
             String senha
     ) {
+        return realizarPix(numeroContaOrigem, chaveDestino, valor, senha, null, null, null);
+    }
+
+    @Transactional(noRollbackFor = {
+            SenhaPixIncorretaException.class,
+            ContaBloqueadaSuspeitaFraudeException.class
+    })
+    public Transacao realizarPix(
+            String numeroContaOrigem,
+            String chaveDestino,
+            BigDecimal valor,
+            String senha,
+            Double latitude,
+            Double longitude,
+            String localizacao
+    ) {
         ContaBancaria origem = banco.getConta(numeroContaOrigem);
 
         origem.validarSenha(senha);
@@ -58,12 +74,19 @@ public class PixService {
 
         ContaBancaria destino = banco.buscarConta(chaveDestino);
 
+        if (destino == null) {
+            throw new ChaveNaoEncontradaException(
+                    "Error: Chave Pix não encontrada."
+            );
+        }
+
         Transacao transacao = new Transacao(
                 origem,
                 destino,
                 valor,
                 TipoTransacao.PIX_ENVIADO
         );
+        transacao.registrarLocalizacao(latitude, longitude, localizacao);
 
         banco.addTransacao(transacao);
         return transacao;

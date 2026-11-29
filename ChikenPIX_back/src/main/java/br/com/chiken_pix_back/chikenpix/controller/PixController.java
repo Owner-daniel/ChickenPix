@@ -5,6 +5,7 @@ import br.com.chiken_pix_back.chikenpix.DTO.PixAgendadoRequest;
 import br.com.chiken_pix_back.chikenpix.model.Banco;
 import br.com.chiken_pix_back.chikenpix.model.ContaBancaria;
 import br.com.chiken_pix_back.chikenpix.DTO.PixRequest;
+import br.com.chiken_pix_back.chikenpix.model.Banco;
 import br.com.chiken_pix_back.chikenpix.model.Transacao;
 import br.com.chiken_pix_back.chikenpix.service.PixService;
 import org.springframework.web.bind.annotation.*;
@@ -27,7 +28,10 @@ public class PixController {
                 request.getOrigem(),
                 request.getChaveDestino(),
                 request.getValor(),
-                request.getSenha()
+                request.getSenha(),
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getLocalizacao()
         );
         return FrontIntegrationDTOs.PixResponse.from(transacao);
     }
