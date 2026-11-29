@@ -151,6 +151,14 @@ public class ContaBancaria {
         this.status = StatusConta.BLOQUEADA_FRAUDE;
     }
 
+    public void desbloquear() {
+        if (this.status != StatusConta.BLOQUEADA_FRAUDE) {
+            throw new IllegalStateException("Error: A conta não está bloqueada por suspeita de fraude.");
+        }
+        this.status = StatusConta.ATIVA;
+        this.errosSenha = 0;
+    }
+
     public void validarSenha(String senhaDigitada) {
         if (this.status == StatusConta.DESATIVADA) {
             throw new ContaDesativadaException("Error: Conta Desativada, operação falhou.");
