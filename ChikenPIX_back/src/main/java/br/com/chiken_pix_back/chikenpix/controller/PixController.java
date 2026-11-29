@@ -1,6 +1,7 @@
 package br.com.chiken_pix_back.chikenpix.controller;
 
 import br.com.chiken_pix_back.chikenpix.DTO.FrontIntegrationDTOs;
+import br.com.chiken_pix_back.chikenpix.DTO.PixAgendadoRequest;
 import br.com.chiken_pix_back.chikenpix.model.Banco;
 import br.com.chiken_pix_back.chikenpix.model.ContaBancaria;
 import br.com.chiken_pix_back.chikenpix.DTO.PixRequest;
@@ -27,6 +28,18 @@ public class PixController {
                 request.getChaveDestino(),
                 request.getValor(),
                 request.getSenha()
+        );
+        return FrontIntegrationDTOs.PixResponse.from(transacao);
+    }
+
+    @PostMapping("/agendar")
+    public FrontIntegrationDTOs.PixResponse agendarPix(@RequestBody PixAgendadoRequest request) {
+        Transacao transacao = pixService.agendarPix(
+                request.getOrigem(),
+                request.getChaveDestino(),
+                request.getValor(),
+                request.getSenha(),
+                request.getDataAgendamento()
         );
         return FrontIntegrationDTOs.PixResponse.from(transacao);
     }
