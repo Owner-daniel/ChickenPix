@@ -19,14 +19,6 @@ public class NotificacaoController {
     public NotificacaoController(NotificacaoService notificacaoService) {
         this.notificacaoService = notificacaoService;
     }
-//
-//    @GetMapping("/{numeroConta}")
-//    public List<NotificacaoTransacaoResponse> listar(@PathVariable String numeroConta) {
-//        return notificacaoService.listarNotificacoes(numeroConta)
-//                .stream()
-//                .map(t -> NotificacaoTransacaoResponse.from(t, numeroConta))
-//                .toList();
-//    }
 
     public record CanalRequest(CanalNotificacao canal) {}
 
