@@ -1,5 +1,13 @@
 import React, { useState, useCallback } from 'react';
-import { StyleSheet, StatusBar, ScrollView, RefreshControl, Text, View } from 'react-native';
+import {
+    StyleSheet,
+    StatusBar,
+    ScrollView,
+    RefreshControl,
+    Text,
+    View,
+    TouchableOpacity,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -10,6 +18,7 @@ import HistoricoTransferencia from '../src/components/HistoricoTransferencia';
 import BotaoPix from '../src/components/BotaoPix';
 import PerfilModal from '../src/components/PerfilModal';
 import { buscarConta, buscarNotificacoes } from '../src/services/pixService';
+import { useSessao } from '../src/context/SessaoContext';
 
 function formatarSaldo(valor) {
     const num = Number(valor ?? 0);
@@ -19,10 +28,22 @@ function formatarSaldo(valor) {
     });
 }
 
+function obterPrimeiroNome(nomeCompleto) {
+    if (!nomeCompleto || typeof nomeCompleto !== 'string') {
+        return 'Conta';
+    }
+    const partes = nomeCompleto.trim().split(/\s+/);
+    return partes[0] || 'Conta';
+}
+
 export default function Home() {
     const router = useRouter();
     const params = useLocalSearchParams();
-    const numeroContaAtiva = params?.numeroConta ? String(params.numeroConta) : '';
+    const { sessao } = useSessao();
+
+    const numeroContaAtiva =
+        (params?.numeroConta ? String(params.numeroConta) : '') ||
+        String(sessao?.conta?.numeroConta || sessao?.numeroConta || '');
 
     const [perfilVisible, setPerfilVisible] = useState(false);
     const [conta, setConta] = useState(null);
@@ -65,8 +86,16 @@ export default function Home() {
         }, [carregarDados])
     );
 
-    const nomeUsuario = conta?.usuario?.nome || 'Conta';
+    const nomeCompletoUsuario =
+        sessao?.nome ||
+        sessao?.usuario?.nome ||
+        conta?.usuario?.nome ||
+        conta?.nomeTitular ||
+        'Conta';
+
+    const primeiroNomeUsuario = obterPrimeiroNome(nomeCompletoUsuario);
     const saldoFormatado = conta ? formatarSaldo(conta.saldo) : 'R$ 0,00';
+    const numeroContaParaRota = conta?.numeroConta || numeroContaAtiva;
 
     return (
         <SafeAreaView style={styles.container}>
@@ -86,7 +115,7 @@ export default function Home() {
                 }
             >
                 <Header
-                    nome={nomeUsuario}
+                    nome={primeiroNomeUsuario}
                     onPressPerfil={() => setPerfilVisible(true)}
                     onPressMenu={() => setPerfilVisible(true)}
                 />
@@ -106,26 +135,39 @@ export default function Home() {
                     onPix={() =>
                         router.push({
                             pathname: '/transferir',
-                            params: { origem: conta?.numeroConta || numeroContaAtiva },
+                            params: { origem: numeroContaParaRota },
                         })
                     }
                     onCofre={() =>
                         router.push({
                             pathname: '/limite-diario',
-                            params: { numeroConta: conta?.numeroConta || numeroContaAtiva },
+                            params: { numeroConta: numeroContaParaRota },
                         })
                     }
                     onChaves={() =>
                         router.push({
                             pathname: '/chave',
-                            params: { numConta: conta?.numeroConta || numeroContaAtiva },
+                            params: { numConta: numeroContaParaRota },
                         })
                     }
                 />
 
+                <TouchableOpacity
+                    style={styles.linkExtrato}
+                    onPress={() =>
+                        router.push({
+                            pathname: '/extrato',
+                            params: { numeroConta: numeroContaParaRota },
+                        })
+                    }
+                    activeOpacity={0.7}
+                >
+                    <Text style={styles.linkExtratoTexto}>Ver extrato completo  ›</Text>
+                </TouchableOpacity>
+
                 <HistoricoTransferencia
                     transacoes={transacoes}
-                    numeroConta={conta?.numeroConta || numeroContaAtiva}
+                    numeroConta={numeroContaParaRota}
                     loading={loading}
                     error={erroTransacoes}
                 />
@@ -139,9 +181,9 @@ export default function Home() {
                 visible={perfilVisible}
                 onClose={() => setPerfilVisible(false)}
                 usuario={{
-                    nome: nomeUsuario,
+                    nome: nomeCompletoUsuario,
                     agencia: conta?.numeroAgencia || '',
-                    conta: conta?.numeroConta || numeroContaAtiva,
+                    conta: numeroContaParaRota,
                 }}
             />
         </SafeAreaView>
@@ -167,5 +209,16 @@ const styles = StyleSheet.create({
         color: '#000000',
         fontSize: 13,
         fontWeight: '600',
+    },
+    linkExtrato: {
+        marginHorizontal: 20,
+        marginTop: 4,
+        paddingVertical: 12,
+        alignItems: 'center',
+    },
+    linkExtratoTexto: {
+        color: '#00A88F',
+        fontSize: 15,
+        fontWeight: '700',
     },
 });
