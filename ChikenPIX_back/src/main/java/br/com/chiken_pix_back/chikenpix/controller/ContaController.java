@@ -60,4 +60,10 @@ public class ContaController {
         ContaBancaria atualizada = banco.definirLimiteDiario(numeroConta, req.novoLimite());
         return LimiteDiarioResponse.from(atualizada);
     }
+
+    @PatchMapping("/{numeroConta}/desbloquear")
+    public FrontIntegrationDTOs.ContaResponse desbloquear(@PathVariable String numeroConta) {
+        ContaBancaria desbloqueada = banco.desbloquearConta(numeroConta);
+        return FrontIntegrationDTOs.ContaResponse.from(desbloqueada);
+    }
 }
