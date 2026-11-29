@@ -12,4 +12,7 @@ public class PixRequest {
     private String chaveDestino;
     private BigDecimal valor;
     private String senha;
+    private Double latitude;
+    private Double longitude;
+    private String localizacao;
 }
