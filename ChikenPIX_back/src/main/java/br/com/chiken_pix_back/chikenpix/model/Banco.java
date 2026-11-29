@@ -81,6 +81,13 @@ public class Banco {
         contas.save(conta);
     }
 
+    @Transactional
+    public ContaBancaria desbloquearConta(String numeroConta) {
+        ContaBancaria conta = getConta(numeroConta);
+        conta.desbloquear();
+        return contas.save(conta);
+    }
+
     public void removerUsuario(String id) {
         getUsuario(id);
         usuarios.deleteById(id);
