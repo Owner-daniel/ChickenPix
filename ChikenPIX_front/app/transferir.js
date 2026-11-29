@@ -7,10 +7,23 @@ import {
   TouchableOpacity,
   StatusBar,
   Alert,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+
+// TODO: substituir pelos dados que virão da integração de contatos
+const CONTATOS_MOCK = [
+  { id: '1', nome: 'Rainam Maia Santos Souza', chave: '12367667600', cpf: '12367667600' },
+  { id: '2', nome: 'David Oliveira', chave: 'david@email.com', cpf: '' },
+  { id: '3', nome: 'Diano Lima', chave: '85999990000', cpf: '' },
+  { id: '4', nome: 'Rayn Gosling', chave: '55566677788', cpf: '55566677788' },
+];
+const RECENTES_MOCK = CONTATOS_MOCK.slice(0, 3);
+
+const iniciais = (nome = '') =>
+    nome.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('');
 
 export default function Transferir() {
   const router = useRouter();
@@ -27,29 +40,38 @@ export default function Transferir() {
     }
   };
 
+  const irParaValor = ({ nome, chave, cpf }) => {
+    router.push({
+      pathname: '/valor-transferencia',
+      params: {
+        ...params,
+        origem,
+        nome,
+        chave,
+        cpf: cpf || '',
+      },
+    });
+  };
+
   const avancarComChave = () => {
     const chaveLimpa = chaveDestino.trim();
     if (!chaveLimpa) {
       Alert.alert('Chave obrigatória', 'Informe a chave Pix de quem vai receber.');
       return;
     }
-
-    router.push({
-      pathname: '/valor-transferencia',
-      params: {
-        ...params,
-        origem,
-        nome: chaveLimpa,
-        chave: chaveLimpa,
-      },
-    });
+    irParaValor({ nome: chaveLimpa, chave: chaveLimpa, cpf: '' });
   };
 
   return (
       <SafeAreaView style={styles.safeArea}>
         <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-        <View style={styles.container}>
+        <ScrollView
+            style={styles.container}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 32 }}
+        >
           <TouchableOpacity style={styles.closeButton} onPress={fecharTela} activeOpacity={0.7}>
             <Ionicons name="close" size={28} color="#2D2D2D" />
           </TouchableOpacity>
@@ -57,10 +79,10 @@ export default function Transferir() {
           <Text style={styles.title}>Para quem você quer transferir?</Text>
 
           <View style={styles.inputContainer}>
-            <Text style={styles.inputLabel}>Insira a chave Pix de quem vai receber</Text>
+            <Text style={styles.inputLabel}>Insira o dado de quem vai receber</Text>
             <TextInput
                 style={styles.input}
-                placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
+                placeholder="Telefone, CPF/CNPJ ou chave Pix"
                 placeholderTextColor="#A0A0A0"
                 value={chaveDestino}
                 onChangeText={setChaveDestino}
@@ -74,7 +96,41 @@ export default function Transferir() {
           <TouchableOpacity style={styles.btnContinuar} onPress={avancarComChave} activeOpacity={0.85}>
             <Text style={styles.btnContinuarTexto}>Continuar</Text>
           </TouchableOpacity>
-        </View>
+
+          <Text style={styles.subtitulo}>Você pagou recentemente</Text>
+          <View style={styles.recentes}>
+            {RECENTES_MOCK.map((c) => (
+                <TouchableOpacity
+                    key={c.id}
+                    style={styles.recente}
+                    onPress={() => irParaValor(c)}
+                    activeOpacity={0.8}
+                >
+                  <View style={styles.circuloGrande}>
+                    <Ionicons name="person-outline" size={34} color="#000000" />
+                  </View>
+                  <Text style={styles.recenteNome} numberOfLines={1}>
+                    {c.nome.split(' ')[0]}
+                  </Text>
+                </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={styles.subtitulo}>Todos os seus contatos</Text>
+          {CONTATOS_MOCK.map((c) => (
+              <TouchableOpacity
+                  key={c.id}
+                  style={styles.contato}
+                  onPress={() => irParaValor(c)}
+                  activeOpacity={0.7}
+              >
+                <View style={styles.circuloPequeno}>
+                  <Text style={styles.iniciais}>{iniciais(c.nome)}</Text>
+                </View>
+                <Text style={styles.contatoNome} numberOfLines={1}>{c.nome}</Text>
+              </TouchableOpacity>
+          ))}
+        </ScrollView>
       </SafeAreaView>
   );
 }
@@ -102,7 +158,7 @@ const styles = StyleSheet.create({
     lineHeight: 30,
   },
   inputContainer: {
-    marginBottom: 28,
+    marginBottom: 20,
   },
   inputLabel: {
     fontSize: 14,
@@ -128,5 +184,60 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: 'bold',
+  },
+  subtitulo: {
+    fontSize: 14,
+    color: '#000000',
+    marginTop: 28,
+    marginBottom: 16,
+  },
+  recentes: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  recente: {
+    alignItems: 'center',
+    width: 100,
+  },
+  circuloGrande: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#BCEBE3',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  recenteNome: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#000000',
+  },
+  contato: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  circuloPequeno: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#BCEBE3',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  iniciais: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#000000',
+  },
+  contatoNome: {
+    flex: 1,
+    marginLeft: 16,
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#000000',
   },
 });

@@ -134,13 +134,13 @@ export default function Home() {
                 <AcessoRapido
                     onPix={() =>
                         router.push({
-                            pathname: '/transferir',
+                            pathname: '/opcoes-pix',
                             params: { origem: numeroContaParaRota },
                         })
                     }
-                    onCofre={() =>
+                    onExtrato={() =>
                         router.push({
-                            pathname: '/limite-diario',
+                            pathname: '/extrato',
                             params: { numeroConta: numeroContaParaRota },
                         })
                     }

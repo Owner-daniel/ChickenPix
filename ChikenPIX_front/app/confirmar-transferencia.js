@@ -14,7 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { realizarPix } from '../src/services/pixService';
+import { criarPix, concluirTransacao, cancelarTransacao } from '../src/services/pixService';
+import { formatarChave, formatarNome } from '../src/utils/formatarChave';
 
 export default function ConfirmarTransferencia() {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function ConfirmarTransferencia() {
   const nome = params?.nome ? String(params.nome).trim() : chaveDestino;
   const origem = params?.origem ? String(params.origem).trim() : '';
   const valor = params?.valor ? String(params.valor) : 'R$ 0,01';
+  const tipoChave = params?.tipo ? String(params.tipo) : '';
 
   const valorNumerico = (() => {
     if (params?.valorNumerico !== undefined) {
@@ -34,11 +36,41 @@ export default function ConfirmarTransferencia() {
     return apenasNumeros ? Number(apenasNumeros) / 100 : 0;
   })();
 
+  // Nome do titular (vem da consulta da chave) e chave formatada só para exibição
+  const chaveExibida = formatarChave(chaveDestino, tipoChave);
+  const nomeExibido = nome && nome !== chaveDestino ? formatarNome(nome) : chaveExibida;
+
+  // CPF: aceita o já mascarado vindo do back (***.123.456-**) ou o completo
+  const cpfParam = params?.cpf ? String(params.cpf) : '';
+  const cpfBruto = (cpfParam || chaveDestino).replace(/\D/g, '');
+  const cpfMascarado = cpfParam.includes('*')
+      ? cpfParam
+      : cpfBruto.length === 11
+          ? `***.${cpfBruto.slice(3, 6)}.${cpfBruto.slice(6, 9)}-**`
+          : '—';
+
+  const [detalhesAbertos, setDetalhesAbertos] = useState(false);
   const [modalSenhaVisible, setModalSenhaVisible] = useState(false);
   const [senha, setSenha] = useState('');
+  const [erroSenha, setErroSenha] = useState('');
+  const [criando, setCriando] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [transacaoId, setTransacaoId] = useState(null);
 
-  const abrirModalSenha = () => {
+  const voltar = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace({ pathname: '/valor-transferencia', params: { ...params } });
+    }
+  };
+
+  const editarDestino = () => {
+    router.push({ pathname: '/transferir', params: { origem } });
+  };
+
+  // cria a transação PENDENTE e abre o modal de senha
+  const iniciarEnvio = async () => {
     if (!origem) {
       Alert.alert(
           'Conta de origem não informada',
@@ -55,36 +87,57 @@ export default function ConfirmarTransferencia() {
       return;
     }
 
-    setSenha('');
-    setModalSenhaVisible(true);
+    setCriando(true);
+    try {
+      const t = await criarPix({ origem, chaveDestino, valor: valorNumerico });
+      setTransacaoId(t.transacaoId);
+      setSenha('');
+      setErroSenha('');
+      setModalSenhaVisible(true);
+    } catch (err) {
+      Alert.alert('Não foi possível iniciar o Pix', err?.message || 'Tente novamente.');
+    } finally {
+      setCriando(false);
+    }
   };
 
+  // Cancelar -> transação vira CANCELADA
+  const cancelarEnvio = async () => {
+    if (enviando) return;
+    setModalSenhaVisible(false);
+    setSenha('');
+    setErroSenha('');
+    try {
+      if (transacaoId) await cancelarTransacao(transacaoId);
+    } catch (e) {
+      console.warn('Falha ao cancelar transação pendente', e?.message);
+    }
+    setTransacaoId(null);
+  };
+
+  // Confirmar -> valida a senha e a transação vira CONCLUIDA
   const confirmarEnvioComSenha = async () => {
     if (!senha.trim()) {
-      Alert.alert('Senha obrigatória', 'Digite sua senha para confirmar a transferência.');
+      setErroSenha('Digite sua senha para confirmar a transferência.');
       return;
     }
 
     setEnviando(true);
     try {
-      await realizarPix({
-        origem,
-        chaveDestino,
-        valor: valorNumerico,
-        senha: senha.trim(),
-      });
+      await concluirTransacao(transacaoId, senha.trim());
 
       setModalSenhaVisible(false);
       setSenha('');
+      setTransacaoId(null);
 
       Alert.alert(
           'Sucesso!',
-          `Transferência de ${valor} para ${chaveDestino} realizada com sucesso!`,
+          `Transferência de ${valor} para ${nomeExibido} realizada com sucesso!`,
           [
             {
               text: 'OK',
               onPress: () =>
-                  router.push({
+                  router.replace({
                     pathname: '/',
                     params: { numeroConta: origem },
                   }),
@@ -92,6 +145,19 @@ export default function ConfirmarTransferencia() {
           ]
       );
     } catch (err) {
+      // Senha errada: o modal continua aberto e a transação segue pendente
+      if (err?.status === 401 && /senha incorreta/i.test(err?.message || '')) {
+        setErroSenha(err.message);
+        setSenha('');
+        return;
+      }
+      // Saldo, limite, conta bloqueada etc.: cancela a pendente e fecha o modal
+      setModalSenhaVisible(false);
+      setSenha('');
+      try {
+        await cancelarTransacao(transacaoId);
+      } catch {}
+      setTransacaoId(null);
       Alert.alert(
           'Não foi possível concluir',
           err?.message || 'Erro ao realizar transferência Pix.'
@@ -106,11 +172,7 @@ export default function ConfirmarTransferencia() {
         <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
         <View style={styles.container}>
-          <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => router.back()}
-              activeOpacity={0.7}
-          >
+          <TouchableOpacity style={styles.backButton} onPress={voltar} activeOpacity={0.7}>
             <Ionicons name="chevron-back" size={28} color="#2D2D2D" />
           </TouchableOpacity>
 
@@ -119,27 +181,42 @@ export default function ConfirmarTransferencia() {
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
             <View style={styles.rowItem}>
               <Text style={styles.textoDestaque}>{valor}</Text>
-              <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
+              <TouchableOpacity onPress={voltar} activeOpacity={0.7}>
                 <Feather name="edit-2" size={20} color="#00A88F" />
               </TouchableOpacity>
             </View>
 
             <View style={styles.rowItem}>
               <View style={{ flex: 1, marginRight: 12 }}>
-                <Text style={styles.textoDestaque}>{nome || chaveDestino}</Text>
+                <Text style={styles.textoDestaque}>{nomeExibido}</Text>
                 {chaveDestino ? (
-                    <Text style={styles.chaveSubtext}>Chave: {chaveDestino}</Text>
+                    <Text style={styles.chaveSubtext}>Chave: {chaveExibida}</Text>
                 ) : null}
               </View>
-              <TouchableOpacity onPress={() => router.push('/transferir')} activeOpacity={0.7}>
+              <TouchableOpacity onPress={editarDestino} activeOpacity={0.7}>
                 <Feather name="edit-2" size={20} color="#00A88F" />
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity style={styles.rowOption} activeOpacity={0.7}>
+            <TouchableOpacity
+                style={styles.rowOption}
+                activeOpacity={0.7}
+                onPress={() => setDetalhesAbertos((v) => !v)}
+            >
               <Text style={styles.labelOption}>Detalhes</Text>
-              <Feather name="chevron-down" size={20} color="#666666" />
+              <Feather
+                  name={detalhesAbertos ? 'chevron-up' : 'chevron-down'}
+                  size={20}
+                  color="#666666"
+              />
             </TouchableOpacity>
+
+            {detalhesAbertos && (
+                <View style={styles.detalheLinha}>
+                  <Text style={styles.detalheRotulo}>CPF</Text>
+                  <Text style={styles.detalheValor}>{cpfMascarado}</Text>
+                </View>
+            )}
 
             <View style={styles.rowOptionWithIcon}>
               <View>
@@ -165,8 +242,17 @@ export default function ConfirmarTransferencia() {
               <Text style={styles.bottomSubtext}>Valor total</Text>
             </View>
 
-            <TouchableOpacity style={styles.btnEnviar} onPress={abrirModalSenha} activeOpacity={0.85}>
-              <Text style={styles.btnEnviarTexto}>Enviar</Text>
+            <TouchableOpacity
+                style={[styles.btnEnviar, criando && { opacity: 0.7 }]}
+                onPress={iniciarEnvio}
+                disabled={criando}
+                activeOpacity={0.85}
+            >
+              {criando ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                  <Text style={styles.btnEnviarTexto}>Enviar</Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -175,13 +261,13 @@ export default function ConfirmarTransferencia() {
             visible={modalSenhaVisible}
             transparent
             animationType="fade"
-            onRequestClose={() => !enviando && setModalSenhaVisible(false)}
+            onRequestClose={cancelarEnvio}
         >
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>Confirme sua senha</Text>
               <Text style={styles.modalSubtitle}>
-                Digite sua senha para enviar {valor} para {chaveDestino}.
+                Deseja enviar {valor} para {nomeExibido}?
               </Text>
 
               <TextInput
@@ -190,20 +276,21 @@ export default function ConfirmarTransferencia() {
                   placeholderTextColor="#999999"
                   secureTextEntry
                   value={senha}
-                  onChangeText={setSenha}
+                  onChangeText={(t) => {
+                    setSenha(t);
+                    if (erroSenha) setErroSenha('');
+                  }}
+                  onSubmitEditing={confirmarEnvioComSenha}
                   editable={!enviando}
                   autoFocus
               />
 
+              {!!erroSenha && <Text style={styles.erroSenha}>{erroSenha}</Text>}
+
               <View style={styles.modalActions}>
                 <TouchableOpacity
                     style={styles.btnCancelar}
-                    onPress={() => {
-                      if (!enviando) {
-                        setModalSenhaVisible(false);
-                        setSenha('');
-                      }
-                    }}
+                    onPress={cancelarEnvio}
                     disabled={enviando}
                 >
                   <Text style={styles.btnCancelarTexto}>Cancelar</Text>
@@ -240,7 +327,7 @@ const styles = StyleSheet.create({
   backButton: {
     paddingHorizontal: 20,
     paddingVertical: 12,
-    width: 40,
+    width: 60,
   },
   title: {
     fontSize: 24,
@@ -279,6 +366,22 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     borderBottomWidth: 1,
     borderBottomColor: '#F0F0F0',
+  },
+  detalheLinha: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  detalheRotulo: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#000000',
+  },
+  detalheValor: {
+    fontSize: 14,
+    color: '#757575',
   },
   rowOptionWithIcon: {
     flexDirection: 'row',
@@ -324,6 +427,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 32,
     borderRadius: 24,
+    minWidth: 110,
+    alignItems: 'center',
   },
   btnEnviarTexto: {
     color: '#FFFFFF',
@@ -361,6 +466,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#000000',
     marginBottom: 18,
+  },
+  erroSenha: {
+    color: '#D32F2F',
+    fontSize: 13,
+    marginTop: -10,
+    marginBottom: 14,
   },
   modalActions: {
     flexDirection: 'row',
