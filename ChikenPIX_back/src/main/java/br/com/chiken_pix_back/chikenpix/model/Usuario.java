@@ -1,5 +1,6 @@
 package br.com.chiken_pix_back.chikenpix.model;
 
+import br.com.chiken_pix_back.chikenpix.enumerations.CanalNotificacao;
 import br.com.chiken_pix_back.chikenpix.utils.GeradorConta;
 import br.com.chiken_pix_back.chikenpix.exception.*;
 
@@ -28,6 +29,10 @@ public class Usuario {
 
     private @Getter String cnpj;
     @Getter @Setter String telefone;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "canal_notificacao", nullable = false)
+    @Getter @Setter private CanalNotificacao canalNotificacao = CanalNotificacao.NENHUM;
 
     protected Usuario(){};
 
