@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -9,9 +9,11 @@ import {
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import MeusDadosModal from './MeusDadosModal';
 
 export default function PerfilModal({ visible, onClose, usuario }) {
   const router = useRouter();
+  const [meusDadosVisible, setMeusDadosVisible] = useState(false);
 
   const handleSair = () => {
     onClose();
@@ -19,61 +21,89 @@ export default function PerfilModal({ visible, onClose, usuario }) {
     // router.replace('/login');
   };
 
+  const handleAbrirMeusDados = () => {
+    onClose();
+    setMeusDadosVisible(true);
+  };
+
   return (
-    <Modal
-      animationType="slide"
-      transparent={true}
-      visible={visible}
-      onRequestClose={onClose}
-    >
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.overlay}>
-          <TouchableWithoutFeedback>
-            <View style={styles.modalContainer}>
-              {/* Cabeçalho: Botão Fechar (X) e Notificação (Sino) */}
-              <View style={styles.header}>
-                <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
-                  <Ionicons name="close" size={26} color="#2D2D2D" />
-                </TouchableOpacity>
-                <TouchableOpacity activeOpacity={0.7}>
-                  <Ionicons name="notifications-outline" size={24} color="#2D2D2D" />
-                </TouchableOpacity>
-              </View>
-
-              {/* Informações do Perfil */}
-              <View style={styles.profileSection}>
-                <View style={styles.avatarCircle}>
-                  <Feather name="user" size={30} color="#2D2D2D" />
-                </View>
-                <View style={styles.profileTextContainer}>
-                  <Text style={styles.nomeText}>
-                    {usuario?.nome || 'Adelia holanda'}
-                  </Text>
-                  <Text style={styles.contaText}>
-                    Agência {usuario?.agencia || '0001'} - Conta {usuario?.conta || '22323231'} -{' '}
-                    <Text style={styles.maisText}>Mais</Text>
-                  </Text>
-                </View>
-              </View>
-
-              {/* Seção Contas */}
-              <Text style={styles.sectionTitle}>Contas</Text>
-
-              {/* Botão Sair do aplicativo */}
-              <TouchableOpacity style={styles.optionRow} onPress={handleSair} activeOpacity={0.7}>
-                <View style={styles.optionLeft}>
-                  <View style={styles.iconCircle}>
-                    <Feather name="arrow-left" size={20} color="#2D2D2D" />
+      <>
+        <Modal
+            animationType="slide"
+            transparent={true}
+            visible={visible}
+            onRequestClose={onClose}
+        >
+          <TouchableWithoutFeedback onPress={onClose}>
+            <View style={styles.overlay}>
+              <TouchableWithoutFeedback>
+                <View style={styles.modalContainer}>
+                  {/* Cabeçalho: Botão Fechar (X) e Notificação (Sino) */}
+                  <View style={styles.header}>
+                    <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
+                      <Ionicons name="close" size={26} color="#2D2D2D" />
+                    </TouchableOpacity>
+                    <TouchableOpacity activeOpacity={0.7}>
+                      <Ionicons name="notifications-outline" size={24} color="#2D2D2D" />
+                    </TouchableOpacity>
                   </View>
-                  <Text style={styles.optionText}>Sair do aplicativo</Text>
+
+                  {/* Informações do Perfil */}
+                  <View style={styles.profileSection}>
+                    <View style={styles.avatarCircle}>
+                      <Feather name="user" size={30} color="#2D2D2D" />
+                    </View>
+                    <View style={styles.profileTextContainer}>
+                      <Text style={styles.nomeText}>
+                        {usuario?.nome || 'Adelia holanda'}
+                      </Text>
+                      <Text style={styles.contaText}>
+                        Agência {usuario?.agencia || '0001'} - Conta {usuario?.conta || '22323231'} -{' '}
+                        <Text style={styles.maisText}>Mais</Text>
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Seção Contas */}
+                  <Text style={styles.sectionTitle}>Contas</Text>
+
+                  {/* Botão Meus dados */}
+                  <TouchableOpacity
+                      style={styles.optionRow}
+                      onPress={handleAbrirMeusDados}
+                      activeOpacity={0.7}
+                  >
+                    <View style={styles.optionLeft}>
+                      <View style={styles.iconCircle}>
+                        <Feather name="user" size={20} color="#2D2D2D" />
+                      </View>
+                      <Text style={styles.optionText}>Meus dados</Text>
+                    </View>
+                    <Feather name="chevron-right" size={20} color="#2D2D2D" />
+                  </TouchableOpacity>
+
+                  {/* Botão Sair do aplicativo */}
+                  <TouchableOpacity style={styles.optionRow} onPress={handleSair} activeOpacity={0.7}>
+                    <View style={styles.optionLeft}>
+                      <View style={styles.iconCircle}>
+                        <Feather name="arrow-left" size={20} color="#2D2D2D" />
+                      </View>
+                      <Text style={styles.optionText}>Sair do aplicativo</Text>
+                    </View>
+                    <Feather name="chevron-right" size={20} color="#2D2D2D" />
+                  </TouchableOpacity>
                 </View>
-                <Feather name="chevron-right" size={20} color="#2D2D2D" />
-              </TouchableOpacity>
+              </TouchableWithoutFeedback>
             </View>
           </TouchableWithoutFeedback>
-        </View>
-      </TouchableWithoutFeedback>
-    </Modal>
+        </Modal>
+
+        <MeusDadosModal
+            visible={meusDadosVisible}
+            onClose={() => setMeusDadosVisible(false)}
+            usuario={usuario}
+        />
+      </>
   );
 }
 
