@@ -90,6 +90,20 @@ public class Transacao {
         this.status = StatusTransacao.CANCELADA;
     }
 
+    public void iniciarExecucao() {
+        if (this.status != StatusTransacao.AGENDADA) {
+            throw new StatusInvalidoException("Somente transações agendadas podem ser executadas!");
+        }
+        this.status = StatusTransacao.PENDENTE;
+    }
+
+    public void falhar() {
+        if (this.status != StatusTransacao.PENDENTE && this.status != StatusTransacao.AGENDADA) {
+            throw new StatusInvalidoException("Somente transações pendentes ou agendadas podem falhar!");
+        }
+        this.status = StatusTransacao.FALHADA;
+    }
+
     public void estornar() {
         if (this.status != StatusTransacao.CONCLUIDA) {
             throw new StatusInvalidoException("Somente transações concluídas podem ser estornadas!");
