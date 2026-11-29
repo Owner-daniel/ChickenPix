@@ -84,6 +84,14 @@ public class ContaBancaria {
         this.limiteDiario = novoLimite;
     }
 
+    public void registrarUsoLimiteDiario(BigDecimal valor) {
+        BigDecimal novoTotal = this.usadoHoje.add(valor);
+        if (novoTotal.compareTo(this.limiteDiario) > 0) {
+            throw new IllegalArgumentException("Error: Valor excede o limite diário de transações.");
+        }
+        this.usadoHoje = novoTotal;
+    }
+
     public void debitar(BigDecimal valor) {
         if (this.status == StatusConta.DESATIVADA) {
             throw new ContaDesativadaException("Error: Conta Desativada, operação falhou.");
@@ -115,8 +123,8 @@ public class ContaBancaria {
         if (buscarChavePix(tipoChave) != null) {
             throw new ChavePixJaCadastradaException("Error: Chave Pix já cadastrada.");
         }
-        ChavePixValidation.validar(tipoChave, valorChave);
-        ChavePix novaChave = new ChavePix(tipoChave, valorChave, this);
+        String chaveNormalizada = ChavePixValidation.validar(tipoChave, valorChave);
+        ChavePix novaChave = new ChavePix(tipoChave, chaveNormalizada, this);
         chavesPix.add(novaChave);
         return novaChave;
     }

@@ -7,13 +7,12 @@ import br.com.chiken_pix_back.chikenpix.model.RelatorioTransacoes;
 import br.com.chiken_pix_back.chikenpix.model.Transacao;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
+import br.com.chiken_pix_back.chikenpix.DTO.FrontIntegrationDTOs;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import java.time.LocalDateTime;
-import java.util.List;
 
 @RestController
 @RequestMapping("/transacoes")
@@ -80,9 +79,13 @@ public class TransacaoController {
         banco.cancelarTransacao(id);
     }
 
+    public record ConcluirTransacaoRequest(String senha) {}
+
     @PatchMapping("/{id}/concluir")
-    public void concluirTransacao(@PathVariable String id) {
-        banco.concluirTransacao(id);
+    public FrontIntegrationDTOs.PixResponse concluirTransacao(
+            @PathVariable String id,
+            @RequestBody ConcluirTransacaoRequest req) {
+        return FrontIntegrationDTOs.PixResponse.from(banco.concluirTransacao(id, req.senha()));
     }
 
     @PostMapping("/{id}/estornar")

@@ -3,6 +3,7 @@ package br.com.chiken_pix_back.chikenpix.model;
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusChavePix;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoChavePix;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoTransacao;
+import br.com.chiken_pix_back.chikenpix.enumerations.StatusTransacao;
 import br.com.chiken_pix_back.chikenpix.exception.*;
 import br.com.chiken_pix_back.chikenpix.repository.ChavePixRepository;
 import br.com.chiken_pix_back.chikenpix.repository.ContaBancariaRepository;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static br.com.chiken_pix_back.chikenpix.model.Usuario.validarCNPJ;
 import static br.com.chiken_pix_back.chikenpix.model.Usuario.validarCPF;
@@ -26,8 +28,6 @@ public class Banco {
     private final ContaBancariaRepository contas;
     private final ChavePixRepository chaves;
     private final TransacaoRepository transacoes;
-    private BigDecimal usadoHoje;
-    private BigDecimal limiteDiario;
 
     public Banco(UserRepository usuarios,
                  ContaBancariaRepository contas,
@@ -65,15 +65,29 @@ public class Banco {
         usuarios.save(usuario);
     }
 
-    public ContaBancaria buscarConta(String chave) {
-        ChavePix chavePix = chaves.findByChave(chave)
+    public ChavePix consultarChavePix(String chaveDigitada) {
+        ChavePix chavePix = encontrarChave(chaveDigitada)
                 .orElseThrow(() -> new ChaveNaoEncontradaException("Chave Pix não encontrada"));
-        if (chavePix.getStatus() == StatusChavePix.SUSPENSA){
+        if (chavePix.getStatus() == StatusChavePix.SUSPENSA) {
             throw new ChaveSuspensaException("Chave Pix suspensa");
         }
-        return chaves.findByChave(chave)
-                .map(ChavePix::getContaBancaria)
-                .orElse(null);
+        return chavePix;
+    }
+
+    private Optional<ChavePix> encontrarChave(String chaveDigitada) {
+        String bruta = chaveDigitada == null ? "" : chaveDigitada.trim();
+        for (String candidata : List.of(
+                bruta,
+                bruta.toLowerCase(),
+                bruta.replaceAll("[\\s()\\-./]", ""))) {
+            Optional<ChavePix> achada = chaves.findByChave(candidata);
+            if (achada.isPresent()) return achada;
+        }
+        return Optional.empty();
+    }
+
+    public ContaBancaria buscarConta(String chave) {
+        return consultarChavePix(chave).getContaBancaria();
     }
 
     public void bloquearContaPorFraude(String numeroConta) {
@@ -130,14 +144,6 @@ public class Banco {
         return contas.save(conta);
     }
 
-    public void registrarUsoLimiteDiario(BigDecimal valor) {
-        BigDecimal novoTotal = this.usadoHoje.add(valor);
-        if (novoTotal.compareTo(this.limiteDiario) > 0) {
-            throw new IllegalArgumentException("Error: Valor excede o limite diário de transações.");
-        }
-        this.usadoHoje = novoTotal;
-    }
-
     @Transactional
     public ContaBancaria definirLimiteDiario(String numeroConta, BigDecimal novoLimite) {
         ContaBancaria conta = getConta(numeroConta);
@@ -179,8 +185,11 @@ public class Banco {
         }
         ContaBancaria conta = getConta(numConta);
 
-        if (tipo != TipoChavePix.ALEATORIA && chaves.findByChave(chave).isPresent()) {
-            throw new ChavePixJaCadastradaException("Error: Chave Pix já cadastrada em outra conta.");
+        if (tipo != TipoChavePix.ALEATORIA) {
+            String chaveNormalizada = ChavePixValidation.validar(tipo, chave);
+            if (chaves.findByChave(chaveNormalizada).isPresent()) {
+                throw new ChavePixJaCadastradaException("Error: Chave Pix já cadastrada em outra conta.");
+            }
         }
         return conta.addChavePix(tipo, chave);
     }
@@ -219,15 +228,29 @@ public class Banco {
         transacoes.save(transacao);
     }
 
-    @Transactional
-    public void concluirTransacao(String id) {
+    @Transactional(noRollbackFor = {
+            SenhaPixIncorretaException.class,
+            ContaBloqueadaSuspeitaFraudeException.class
+    })
+    public Transacao concluirTransacao(String id, String senha) {
         Transacao transacao = buscarTransacao(id);
 
-        transacao.getOrigem().debitar(transacao.getValor());
-        transacao.getDestino().creditar(transacao.getValor());
+        if (transacao.getStatus() != StatusTransacao.PENDENTE) {
+            throw new StatusInvalidoException("Somente transações pendentes podem ser concluídas!");
+        }
+
+        ContaBancaria origem = transacao.getOrigem();
+        ContaBancaria destino = transacao.getDestino();
+        BigDecimal valor = transacao.getValor();
+
+        origem.validarSenha(senha);
+
+        destino.creditar(valor);
+        origem.registrarUsoLimiteDiario(valor);
+        origem.debitar(valor);
 
         transacao.concluir();
-        transacoes.save(transacao);
+        return transacoes.save(transacao);
     }
 
     @Transactional
@@ -274,22 +297,38 @@ public class Banco {
         return transacoes.findByDataHoraBetween(inicio, fim);
     }
 
+    public boolean visivelPara(Transacao t, String numeroConta) {
+        boolean ehOrigem = t.getOrigem() != null
+                && numeroConta.equals(t.getOrigem().getNumeroConta());
+        if (ehOrigem) return true;
+        return t.getStatus() != StatusTransacao.CANCELADA
+                && t.getStatus() != StatusTransacao.PENDENTE;
+    }
+
     public List<Transacao> consultarNotificacoes(String numeroConta) {
         getConta(numeroConta);
-        return transacoes.findByOrigem_NumeroContaOrDestino_NumeroContaOrderByDataHoraDesc(numeroConta, numeroConta);
+        return transacoes
+                .findByOrigem_NumeroContaOrDestino_NumeroContaOrderByDataHoraDesc(numeroConta, numeroConta)
+                .stream()
+                .filter(t -> visivelPara(t, numeroConta))
+                .toList();
     }
 
     public List<Transacao> gerarRelatorioPorUsuario(ContaBancaria conta) {
         if (conta == null) {
             throw new IllegalArgumentException("Error: Conta não pode ser nula.");
         }
-        return transacoes.findByOrigemOrDestinoOrderByDataHoraDesc(conta, conta);
+        return transacoes.findByOrigemOrDestinoOrderByDataHoraDesc(conta, conta).stream()
+                .filter(t -> visivelPara(t, conta.getNumeroConta()))
+                .toList();
     }
 
     public List<Transacao> gerarRelatorioPorPeriodo(ContaBancaria conta, LocalDateTime inicio, LocalDateTime fim) {
         if (conta == null || inicio == null || fim == null) {
             throw new IllegalArgumentException("Error: Parâmetros de busca por período não podem ser nulos.");
         }
-        return transacoes.findByOrigemOrDestinoAndDataHoraBetween(conta, conta, inicio, fim);
+        return transacoes.findByOrigemOrDestinoAndDataHoraBetween(conta, conta, inicio, fim).stream()
+                .filter(t -> visivelPara(t, conta.getNumeroConta()))
+                .toList();
     }
 }
