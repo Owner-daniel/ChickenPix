@@ -57,7 +57,7 @@ export default function Login() {
 
     return (
         <TelaFluxo
-            titulo="Bem vindo de volta!"
+            titulo={'Bem vindo de volta!\nChikenPix estava com saudades...'}
             onAvancar={entrar}
             carregando={carregando}
         >
