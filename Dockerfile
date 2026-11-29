@@ -7,6 +7,7 @@ RUN chmod +x mvnw && ./mvnw dependency:go-offline -B
 
 COPY ChikenPIX_back/src ./src
 RUN ./mvnw clean package -Dmaven.test.skip=true
+
 FROM eclipse-temurin:21-jdk-alpine
 WORKDIR /app
 
