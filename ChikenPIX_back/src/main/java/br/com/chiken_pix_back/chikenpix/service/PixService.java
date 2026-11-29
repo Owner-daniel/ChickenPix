@@ -2,8 +2,7 @@ package br.com.chiken_pix_back.chikenpix.service;
 
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoTransacao;
 import br.com.chiken_pix_back.chikenpix.exception.ChaveNaoEncontradaException;
-import br.com.chiken_pix_back.chikenpix.exception.ContaBloqueadaSuspeitaFraudeException;
-import br.com.chiken_pix_back.chikenpix.exception.SenhaPixIncorretaException;
+import br.com.chiken_pix_back.chikenpix.exception.SaldoInsuficienteException;
 import br.com.chiken_pix_back.chikenpix.exception.ValorPixInvalidoException;
 import br.com.chiken_pix_back.chikenpix.model.Banco;
 import br.com.chiken_pix_back.chikenpix.model.ContaBancaria;
@@ -22,10 +21,6 @@ public class PixService {
         this.banco = banco;
     }
 
-    @Transactional(noRollbackFor = {
-            SenhaPixIncorretaException.class,
-            ContaBloqueadaSuspeitaFraudeException.class
-    })
     public void realizarPix(
             ContaBancaria origem,
             String chaveDestino,
@@ -35,10 +30,6 @@ public class PixService {
         realizarPix(origem != null ? origem.getNumeroConta() : null, chaveDestino, valor, senha);
     }
 
-    @Transactional(noRollbackFor = {
-            SenhaPixIncorretaException.class,
-            ContaBloqueadaSuspeitaFraudeException.class
-    })
     public Transacao realizarPix(
             String numeroContaOrigem,
             String chaveDestino,
@@ -48,10 +39,7 @@ public class PixService {
         return realizarPix(numeroContaOrigem, chaveDestino, valor, senha, null, null, null);
     }
 
-    @Transactional(noRollbackFor = {
-            SenhaPixIncorretaException.class,
-            ContaBloqueadaSuspeitaFraudeException.class
-    })
+    @Transactional
     public Transacao realizarPix(
             String numeroContaOrigem,
             String chaveDestino,
@@ -63,20 +51,21 @@ public class PixService {
     ) {
         ContaBancaria origem = banco.getConta(numeroContaOrigem);
 
-        origem.validarSenha(senha);
-
         if (valor == null || valor.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ValorPixInvalidoException(
-                    "Error: Valor inválido para realizar Pix."
-            );
+            throw new ValorPixInvalidoException("Error: Valor inválido para realizar Pix.");
         }
 
         ContaBancaria destino = banco.buscarConta(chaveDestino);
 
         if (destino == null) {
-            throw new ChaveNaoEncontradaException(
-                    "Error: Chave Pix não encontrada."
-            );
+            throw new ChaveNaoEncontradaException("Error: Chave Pix não encontrada.");
+        }
+        if (origem.getNumeroConta().equals(destino.getNumeroConta())) {
+            throw new IllegalArgumentException("Error: Não é possível enviar Pix para a própria conta.");
+        }
+        // falha cedo: o usuário vê "saldo insuficiente" ao clicar em Enviar, antes de digitar a senha
+        if (origem.getSaldo().compareTo(valor) < 0) {
+            throw new SaldoInsuficienteException("Error: Saldo insuficiente para realizar Pix.");
         }
 
         Transacao transacao = new Transacao(
