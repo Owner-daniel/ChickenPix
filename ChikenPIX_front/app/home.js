@@ -16,6 +16,7 @@ import CardSaldo from '../src/components/CardSaldo';
 import AcessoRapido from '../src/components/AcessoRapido';
 import HistoricoTransferencia from '../src/components/HistoricoTransferencia';
 import BotaoPix from '../src/components/BotaoPix';
+import DadosBancariosModal from '../src/components/DadosBancariosModal';
 import PerfilModal from '../src/components/PerfilModal';
 import { buscarConta, buscarNotificacoes } from '../src/services/pixService';
 import { useSessao } from '../src/context/SessaoContext';
@@ -45,6 +46,7 @@ export default function Home() {
         (params?.numeroConta ? String(params.numeroConta) : '') ||
         String(sessao?.conta?.numeroConta || sessao?.numeroConta || '');
 
+    const [dadosBancariosVisible, setDadosBancariosVisible] = useState(false);
     const [perfilVisible, setPerfilVisible] = useState(false);
     const [conta, setConta] = useState(null);
     const [transacoes, setTransacoes] = useState([]);
@@ -116,7 +118,7 @@ export default function Home() {
             >
                 <Header
                     nome={primeiroNomeUsuario}
-                    onPressPerfil={() => setPerfilVisible(true)}
+                    onPressPerfil={() => setDadosBancariosVisible(true)}
                     onPressMenu={() => setPerfilVisible(true)}
                 />
 
@@ -176,7 +178,34 @@ export default function Home() {
             {/* Botão Pix flutuante no fundo */}
             <BotaoPix />
 
-            {/* Modal de Perfil acionado ao clicar no Avatar/Header */}
+            {/* Modal de Dados da Conta acionado ao clicar no ícone de perfil */}
+            <DadosBancariosModal
+                visible={dadosBancariosVisible}
+                onClose={() => setDadosBancariosVisible(false)}
+                usuario={{
+                    nome:
+                        sessao?.nome ||
+                        sessao?.usuario?.nome ||
+                        conta?.usuario?.nome ||
+                        conta?.nomeTitular ||
+                        '',
+                    agencia:
+                        conta?.numeroAgencia ||
+                        sessao?.conta?.numeroAgencia ||
+                        '',
+                    conta:
+                        conta?.numeroConta ||
+                        sessao?.conta?.numeroConta ||
+                        numeroContaParaRota ||
+                        '',
+                    instituicao:
+                        conta?.nomeBanco ||
+                        sessao?.conta?.nomeBanco ||
+                        '',
+                }}
+            />
+
+            {/* Modal de Menu acionado ao clicar no ícone de menu */}
             <PerfilModal
                 visible={perfilVisible}
                 onClose={() => setPerfilVisible(false)}
@@ -186,7 +215,7 @@ export default function Home() {
                         sessao?.usuario?.nome ||
                         conta?.usuario?.nome ||
                         conta?.nomeTitular ||
-                        nomeCompletoUsuario,
+                        '',
                     documento:
                         sessao?.cpf ||
                         sessao?.cnpj ||
