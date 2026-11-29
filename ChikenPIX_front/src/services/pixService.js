@@ -12,20 +12,25 @@ export function listarTransacoes() {
     return apiRequest('/transacoes');
 }
 
-export function realizarPix({ origem, chaveDestino, valor, senha }) {
+// Passo 1 do Pix: cria a transação PENDENTE (não mexe em saldo e não pede senha)
+export function criarPix({ origem, chaveDestino, valor, latitude, longitude, localizacao }) {
     return apiRequest('/pix', {
         method: 'POST',
-        body: JSON.stringify({
-            origem,
-            chaveDestino,
-            valor,
-            senha,
-        }),
+        body: JSON.stringify({ origem, chaveDestino, valor, latitude, longitude, localizacao }),
     });
 }
 
-export function concluirTransacao(id) {
+// Passo 2 (Confirmar): valida a senha, debita, credita e conclui
+export function concluirTransacao(id, senha) {
     return apiRequest(`/transacoes/${encodeURIComponent(id)}/concluir`, {
+        method: 'PATCH',
+        body: JSON.stringify({ senha }),
+    });
+}
+
+// Passo 2 (Cancelar)
+export function cancelarTransacao(id) {
+    return apiRequest(`/transacoes/${encodeURIComponent(id)}/cancelar`, {
         method: 'PATCH',
     });
 }
@@ -34,9 +39,10 @@ export function buscarLimite(numeroConta) {
     return apiRequest(`/contas/${encodeURIComponent(numeroConta)}/limite`);
 }
 
-export function alterarLimite(numeroConta, limiteDiario) {
+// O back espera PATCH com { novoLimite }
+export function alterarLimite(numeroConta, novoLimite) {
     return apiRequest(`/contas/${encodeURIComponent(numeroConta)}/limite`, {
-        method: 'PUT',
-        body: JSON.stringify({ limiteDiario }),
+        method: 'PATCH',
+        body: JSON.stringify({ novoLimite }),
     });
 }
