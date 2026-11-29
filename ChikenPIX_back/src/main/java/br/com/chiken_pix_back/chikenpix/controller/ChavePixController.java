@@ -6,6 +6,8 @@ import br.com.chiken_pix_back.chikenpix.DTO.FrontIntegrationDTOs;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoChavePix;
 import br.com.chiken_pix_back.chikenpix.model.Banco;
 import org.springframework.web.bind.annotation.*;
+import br.com.chiken_pix_back.chikenpix.model.ChavePix;
+import br.com.chiken_pix_back.chikenpix.model.Usuario;
 
 import java.util.List;
 
@@ -67,5 +69,26 @@ public class ChavePixController {
         };
 
         banco.suspenderChavePix(numeroConta, tipoChave);
+    }
+
+    public record ConsultaChavePixResponse(String nome, String cpf, String tipo) {}
+
+    @GetMapping("/consultar")
+    public ConsultaChavePixResponse consultar(@RequestParam String valor) {
+        ChavePix chave = banco.consultarChavePix(valor.trim());
+        Usuario titular = chave.getContaBancaria().getUsuario();
+
+        return new ConsultaChavePixResponse(
+                titular.getNome(),
+                mascararCpf(titular.getCpf()),
+                chave.getTipoChave().name().toLowerCase()
+        );
+    }
+
+    private String mascararCpf(String cpf) {
+        if (cpf == null) return "";
+        String d = cpf.replaceAll("\\D", "");
+        if (d.length() != 11) return "";
+        return "***." + d.substring(3, 6) + "." + d.substring(6, 9) + "-**";
     }
 }
