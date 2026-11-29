@@ -84,4 +84,9 @@ public class TransacaoController {
     public void concluirTransacao(@PathVariable String id) {
         banco.concluirTransacao(id);
     }
+
+    @PostMapping("/{id}/estornar")
+    public Transacao estornarTransacao(@PathVariable String id) {
+        return banco.estornarTransacao(id);
+    }
 }

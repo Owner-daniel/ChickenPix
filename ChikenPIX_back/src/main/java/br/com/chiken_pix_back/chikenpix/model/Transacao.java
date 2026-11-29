@@ -65,4 +65,14 @@ public class Transacao {
         }
         this.status = StatusTransacao.CANCELADA;
     }
+
+    public void estornar() {
+        if (this.status != StatusTransacao.CONCLUIDA) {
+            throw new StatusInvalidoException("Somente transações concluídas podem ser estornadas!");
+        }
+        if (this.tipo == TipoTransacao.ESTORNO || this.tipo == TipoTransacao.DEPOSITO) {
+            throw new StatusInvalidoException("Este tipo de transação não pode ser estornado!");
+        }
+        this.status = StatusTransacao.ESTORNADA;
+    }
 }

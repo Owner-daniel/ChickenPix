@@ -4,5 +4,5 @@ public enum StatusTransacao {
     PENDENTE,
     CONCLUIDA,
     CANCELADA,
-    FALHADA
+    ESTORNADA
 }
