@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-export default function AcessoRapido({ onPix, onCofre, onChaves }) {
+export default function AcessoRapido({ onPix, onExtrato, onChaves }) {
   return (
     <View style={styles.container}>
       <Text style={styles.titulo}>Acesso Rápido</Text>
@@ -19,11 +19,11 @@ export default function AcessoRapido({ onPix, onCofre, onChaves }) {
           <Text style={styles.label}>Pix</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.item} onPress={onCofre} activeOpacity={0.7}>
+        <TouchableOpacity style={styles.item} onPress={onExtrato} activeOpacity={0.7}>
           <View style={styles.circulo}>
             <Ionicons name="business-outline" size={30} color="#000000" />
           </View>
-          <Text style={styles.label}>Cofre</Text>
+          <Text style={styles.label}>Extrato</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.item} onPress={onChaves} activeOpacity={0.7}>
