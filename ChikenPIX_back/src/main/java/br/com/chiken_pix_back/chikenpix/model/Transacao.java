@@ -69,6 +69,10 @@ public class Transacao {
         return t;
     }
 
+    public LocalDateTime getDataExibicao() {
+        return dataAgendamento != null ? dataAgendamento : dataHora;
+    }
+
     public void concluir() {
         if (this.status != StatusTransacao.PENDENTE) {
             throw new StatusInvalidoException(
