@@ -69,12 +69,23 @@ public final class FrontIntegrationDTOs {
 
     public record PixResponse(
             String transacaoId,
-            StatusTransacao status,
+            String status,
             BigDecimal valor,
-            LocalDateTime dataHora
+            LocalDateTime dataHora,
+            Double latitude,
+            Double longitude,
+            String localizacao
     ) {
         public static PixResponse from(Transacao t) {
-            return new PixResponse(t.getId(), t.getStatus(), t.getValor(), t.getDataHora());
+            return new PixResponse(
+                    t.getId(),
+                    t.getStatus().name(),
+                    t.getValor(),
+                    t.getDataHora(),
+                    t.getLatitude(),
+                    t.getLongitude(),
+                    t.getLocalizacao()
+            );
         }
     }
 
