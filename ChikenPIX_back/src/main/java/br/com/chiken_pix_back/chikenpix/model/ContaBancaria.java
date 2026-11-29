@@ -153,7 +153,7 @@ public class ContaBancaria {
 
     public void desbloquear() {
         if (this.status != StatusConta.BLOQUEADA_FRAUDE) {
-            throw new IllegalStateException("Error: A conta não está bloqueada por suspeita de fraude.");
+            throw new ContaNaoBloqueadaException("Error: A conta não está bloqueada por suspeita de fraude.");
         }
         this.status = StatusConta.ATIVA;
         this.errosSenha = 0;
