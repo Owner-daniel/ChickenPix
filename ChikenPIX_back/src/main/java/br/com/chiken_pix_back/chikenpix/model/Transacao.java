@@ -37,6 +37,15 @@ public class Transacao {
     @JoinColumn(name = "destino_conta_id")
     private ContaBancaria destino;
 
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
+    @Column(name = "localizacao", length = 150)
+    private String localizacao;
+
     protected Transacao() {}
 
     public Transacao(ContaBancaria origem, ContaBancaria destino, BigDecimal valor, TipoTransacao tipo) {
@@ -74,5 +83,17 @@ public class Transacao {
             throw new StatusInvalidoException("Este tipo de transação não pode ser estornado!");
         }
         this.status = StatusTransacao.ESTORNADA;
+    }
+
+    public void registrarLocalizacao(Double latitude, Double longitude, String localizacao) {
+        if (latitude != null && (latitude < -90.0 || latitude > 90.0)) {
+            throw new IllegalArgumentException("Error: Latitude inválida (deve estar entre -90 e 90).");
+        }
+        if (longitude != null && (longitude < -180.0 || longitude > 180.0)) {
+            throw new IllegalArgumentException("Error: Longitude inválida (deve estar entre -180 e 180).");
+        }
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.localizacao = (localizacao != null && !localizacao.isBlank()) ? localizacao.trim() : null;
     }
 }
