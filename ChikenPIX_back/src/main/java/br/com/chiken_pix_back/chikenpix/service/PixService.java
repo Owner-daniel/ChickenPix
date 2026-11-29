@@ -1,6 +1,7 @@
 package br.com.chiken_pix_back.chikenpix.service;
 
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoTransacao;
+import br.com.chiken_pix_back.chikenpix.exception.ChaveNaoEncontradaException;
 import br.com.chiken_pix_back.chikenpix.exception.ContaBloqueadaSuspeitaFraudeException;
 import br.com.chiken_pix_back.chikenpix.exception.SenhaPixIncorretaException;
 import br.com.chiken_pix_back.chikenpix.exception.ValorPixInvalidoException;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Service
 public class PixService {
@@ -63,6 +65,37 @@ public class PixService {
                 TipoTransacao.PIX_ENVIADO
         );
 
+        banco.addTransacao(transacao);
+        return transacao;
+    }
+
+    @Transactional(noRollbackFor = {
+            SenhaPixIncorretaException.class,
+            ContaBloqueadaSuspeitaFraudeException.class
+    })
+    public Transacao agendarPix(
+            String numeroContaOrigem,
+            String chaveDestino,
+            BigDecimal valor,
+            String senha,
+            LocalDateTime dataAgendamento
+    ) {
+        ContaBancaria origem = banco.getConta(numeroContaOrigem);
+        origem.validarSenha(senha);
+
+        if (valor == null || valor.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ValorPixInvalidoException("Error: Valor inválido para agendar Pix.");
+        }
+        if (dataAgendamento == null || !dataAgendamento.isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Error: A data de agendamento deve ser futura.");
+        }
+
+        ContaBancaria destino = banco.buscarConta(chaveDestino);
+        if (destino == null) {
+            throw new ChaveNaoEncontradaException("Error: Chave Pix não encontrada.");
+        }
+
+        Transacao transacao = Transacao.agendada(origem, destino, valor, dataAgendamento);
         banco.addTransacao(transacao);
         return transacao;
     }
