@@ -120,6 +120,7 @@ public class GlobalExceptionHandler {
             TelefoneInvalidoException.class,
             SaldoNaoSuficienteException.class,
             SaldoNaoZeradoException.class,
+            ContaNaoBloqueadaException.class,
             IllegalArgumentException.class
     })
     public ResponseEntity<String> tratarValidacoesGerais(RuntimeException exception) {
