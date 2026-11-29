@@ -12,6 +12,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
+const emBreve = () =>
+    Alert.alert('Em breve', 'Essa funcionalidade ainda está em desenvolvimento.');
+
 export default function OpcoesPix() {
   const router = useRouter();
   const params = useLocalSearchParams();
