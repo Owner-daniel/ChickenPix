@@ -254,6 +254,21 @@ public class Banco {
     }
 
     @Transactional
+    public void executarTransacaoAgendada(String id) {
+        Transacao transacao = buscarTransacao(id);
+        transacao.iniciarExecucao();
+        transacoes.save(transacao);
+        concluirTransacao(id);
+    }
+
+    @Transactional
+    public void marcarTransacaoFalhada(String id) {
+        Transacao transacao = buscarTransacao(id);
+        transacao.falhar();
+        transacoes.save(transacao);
+    }
+
+    @Transactional
     public Transacao estornarTransacao(String transacaoId) {
         Transacao original = transacoes.findById(transacaoId)
                 .orElseThrow(() -> new IllegalArgumentException("Error: Transação não encontrada."));

@@ -81,7 +81,7 @@ public final class FrontIntegrationDTOs {
                     t.getId(),
                     t.getStatus().name(),
                     t.getValor(),
-                    t.getDataHora(),
+                    t.getDataExibicao(),
                     t.getLatitude(),
                     t.getLongitude(),
                     t.getLocalizacao()
@@ -111,7 +111,7 @@ public final class FrontIntegrationDTOs {
                     t.getId(),
                     t.getValor(),
                     t.getStatus(),
-                    t.getDataHora(),
+                    t.getDataExibicao(),
                     enviada ? "ENVIADO" : "RECEBIDO",
                     nome,
                     conta

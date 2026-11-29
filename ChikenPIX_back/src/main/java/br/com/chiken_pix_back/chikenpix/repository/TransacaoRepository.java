@@ -1,5 +1,6 @@
 package br.com.chiken_pix_back.chikenpix.repository;
 
+import br.com.chiken_pix_back.chikenpix.enumerations.StatusTransacao;
 import br.com.chiken_pix_back.chikenpix.model.ContaBancaria;
 import br.com.chiken_pix_back.chikenpix.model.Transacao;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -32,4 +33,6 @@ public interface TransacaoRepository extends JpaRepository<Transacao, String>{
 
     // Busca todas as transações em que a conta foi origem OU destino, ordenadas da mais recente para a mais antiga
     List<Transacao> findByOrigemOrDestinoOrderByDataHoraDesc(ContaBancaria origem, ContaBancaria destino);
+
+    List<Transacao> findByStatusAndDataAgendamentoLessThanEqual(StatusTransacao status, LocalDateTime agora);
 }

@@ -29,6 +29,9 @@ public class Transacao {
     @Column(name = "data_hora")
     private LocalDateTime dataHora;
 
+    @Column(name = "data_agendamento")
+    private LocalDateTime dataAgendamento;
+
     @ManyToOne
     @JoinColumn(name = "origem_conta_id")
     private ContaBancaria origem;
@@ -58,6 +61,18 @@ public class Transacao {
         this.dataHora = LocalDateTime.now();
     }
 
+    public static Transacao agendada(ContaBancaria origem, ContaBancaria destino,
+                                     BigDecimal valor, LocalDateTime dataAgendamento) {
+        Transacao t = new Transacao(origem, destino, valor, TipoTransacao.PIX_ENVIADO);
+        t.status = StatusTransacao.AGENDADA;
+        t.dataAgendamento = dataAgendamento;
+        return t;
+    }
+
+    public LocalDateTime getDataExibicao() {
+        return dataAgendamento != null ? dataAgendamento : dataHora;
+    }
+
     public void concluir() {
         if (this.status != StatusTransacao.PENDENTE) {
             throw new StatusInvalidoException(
@@ -69,10 +84,24 @@ public class Transacao {
     }
 
     public void cancelar() {
-        if (this.status != StatusTransacao.PENDENTE) {
-            throw new StatusInvalidoException("Somente transações pendentes podem ser canceladas!");
+        if (this.status != StatusTransacao.PENDENTE && this.status != StatusTransacao.AGENDADA) {
+            throw new StatusInvalidoException("Somente transações pendentes ou agendadas podem ser canceladas!");
         }
         this.status = StatusTransacao.CANCELADA;
+    }
+
+    public void iniciarExecucao() {
+        if (this.status != StatusTransacao.AGENDADA) {
+            throw new StatusInvalidoException("Somente transações agendadas podem ser executadas!");
+        }
+        this.status = StatusTransacao.PENDENTE;
+    }
+
+    public void falhar() {
+        if (this.status != StatusTransacao.PENDENTE && this.status != StatusTransacao.AGENDADA) {
+            throw new StatusInvalidoException("Somente transações pendentes ou agendadas podem falhar!");
+        }
+        this.status = StatusTransacao.FALHADA;
     }
 
     public void estornar() {
