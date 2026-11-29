@@ -37,6 +37,15 @@ public class Transacao {
     @JoinColumn(name = "destino_conta_id")
     private ContaBancaria destino;
 
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
+    @Column(name = "localizacao", length = 150)
+    private String localizacao;
+
     protected Transacao() {}
 
     public Transacao(ContaBancaria origem, ContaBancaria destino, BigDecimal valor, TipoTransacao tipo) {
