@@ -20,7 +20,6 @@ export function dataBrParaLocalDateTimeISO(dataBr, hora = '09', minuto = '00', s
     return `${ano}-${mes}-${dia}T${hora}:${minuto}:${segundo}`;
 }
 
-
 export function criarPix({
                              origem,
                              chaveDestino,
@@ -41,7 +40,6 @@ export function criarPix({
         }),
     });
 }
-
 
 export function agendarPix({
                                origem,
@@ -68,14 +66,12 @@ export function agendarPix({
     });
 }
 
-
 export function concluirTransacao(id, senha) {
     return apiRequest(`/transacoes/${encodeURIComponent(id)}/concluir`, {
         method: 'PATCH',
         body: JSON.stringify({ senha }),
     });
 }
-
 
 export function cancelarTransacao(id) {
     return apiRequest(`/transacoes/${encodeURIComponent(id)}/cancelar`, {
@@ -87,7 +83,6 @@ export function buscarLimite(numeroConta) {
     return apiRequest(`/contas/${encodeURIComponent(numeroConta)}/limite`);
 }
 
-
 export function alterarLimite(numeroConta, novoLimite) {
     return apiRequest(`/contas/${encodeURIComponent(numeroConta)}/limite`, {
         method: 'PATCH',
@@ -95,11 +90,9 @@ export function alterarLimite(numeroConta, novoLimite) {
     });
 }
 
-
 export function listarChaves(numConta) {
     return apiRequest(`/chavespix/conta/${encodeURIComponent(numConta)}`);
 }
-
 
 export function cadastrarChave({ numConta, tipo, chave }) {
     return apiRequest('/chavespix/cadastrar', {
@@ -107,7 +100,6 @@ export function cadastrarChave({ numConta, tipo, chave }) {
         body: JSON.stringify({ numConta, tipo, chave }),
     });
 }
-
 
 export function removerChave({ numConta, tipo }) {
     return apiRequest('/chavespix/remover', {
