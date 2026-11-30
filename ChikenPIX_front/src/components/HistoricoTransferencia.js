@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import ItemTransacao from './ItemTransacao';
 
+// `transacoes` vem de buscarNotificacoes(): [{ id, valor, status, dataHora, direcao, contraparteNome }]
 export default function HistoricoTransferencia({
                                                  transacoes = [],
                                                  loading = false,
