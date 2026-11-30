@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import {
   View,
@@ -17,6 +18,46 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { criarPix, concluirTransacao, cancelarTransacao } from '../src/services/pixService';
 import { formatarChave, formatarNome } from '../src/utils/formatarChave';
 
+function formatarInputData(texto) {
+  const digitos = String(texto ?? '').replace(/\D/g, '').slice(0, 8);
+  if (digitos.length <= 2) return digitos;
+  if (digitos.length <= 4) return `${digitos.slice(0, 2)}/${digitos.slice(2)}`;
+  return `${digitos.slice(0, 2)}/${digitos.slice(2, 4)}/${digitos.slice(4)}`;
+}
+
+function validarDataFutura(dataStr) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(dataStr ?? '').trim());
+  if (!match) {
+    return { valida: false, mensagem: 'Use o formato DD/MM/AAAA (ex.: 15/12/2026).' };
+  }
+
+  const dia = Number(match[1]);
+  const mes = Number(match[2]);
+  const ano = Number(match[3]);
+
+  const dataInformada = new Date(ano, mes - 1, dia);
+  if (
+      dataInformada.getFullYear() !== ano ||
+      dataInformada.getMonth() !== mes - 1 ||
+      dataInformada.getDate() !== dia
+  ) {
+    return { valida: false, mensagem: 'Informe uma data de calendário válida.' };
+  }
+
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  dataInformada.setHours(0, 0, 0, 0);
+
+  if (dataInformada <= hoje) {
+    return {
+      valida: false,
+      mensagem: 'A data do Pix agendado precisa ser uma data futura.',
+    };
+  }
+
+  return { valida: true };
+}
+
 export default function ConfirmarTransferencia() {
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -26,6 +67,14 @@ export default function ConfirmarTransferencia() {
   const origem = params?.origem ? String(params.origem).trim() : '';
   const valor = params?.valor ? String(params.valor) : 'R$ 0,01';
   const tipoChave = params?.tipo ? String(params.tipo) : '';
+
+  const agendadoInicial = params?.agendado === 'true';
+  const dataInicial = params?.dataAgendamento ? String(params.dataAgendamento).trim() : '';
+
+  const [isAgendado, setIsAgendado] = useState(agendadoInicial);
+  const [dataAgendamento, setDataAgendamento] = useState(dataInicial);
+  const [modalDataVisible, setModalDataVisible] = useState(false);
+  const [rascunhoData, setRascunhoData] = useState('');
 
   const valorNumerico = (() => {
     if (params?.valorNumerico !== undefined) {
@@ -49,6 +98,8 @@ export default function ConfirmarTransferencia() {
           ? `***.${cpfBruto.slice(3, 6)}.${cpfBruto.slice(6, 9)}-**`
           : '—';
 
+  const textoQuando = isAgendado && dataAgendamento ? dataAgendamento : 'Agora';
+
   const [detalhesAbertos, setDetalhesAbertos] = useState(false);
   const [modalSenhaVisible, setModalSenhaVisible] = useState(false);
   const [senha, setSenha] = useState('');
@@ -56,6 +107,23 @@ export default function ConfirmarTransferencia() {
   const [criando, setCriando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [transacaoId, setTransacaoId] = useState(null);
+
+  const abrirEditorData = () => {
+    setRascunhoData(dataAgendamento);
+    setModalDataVisible(true);
+  };
+
+  const salvarData = () => {
+    const validacao = validarDataFutura(rascunhoData);
+    if (!validacao.valida) {
+      Alert.alert('Data inválida', validacao.mensagem);
+      return;
+    }
+
+    setDataAgendamento(rascunhoData.trim());
+    setIsAgendado(true);
+    setModalDataVisible(false);
+  };
 
   const voltar = () => {
     if (router.canGoBack()) {
@@ -84,6 +152,10 @@ export default function ConfirmarTransferencia() {
     }
     if (valorNumerico <= 0) {
       Alert.alert('Valor inválido', 'O valor da transferência deve ser maior que zero.');
+      return;
+    }
+    if (isAgendado && !dataAgendamento) {
+      Alert.alert('Data do agendamento ausente', 'Informe a data em que o Pix será enviado.');
       return;
     }
 
@@ -132,7 +204,9 @@ export default function ConfirmarTransferencia() {
 
       Alert.alert(
           'Sucesso!',
-          `Transferência de ${valor} para ${nomeExibido} realizada com sucesso!`,
+          isAgendado
+              ? `Pix de ${valor} para ${nomeExibido} agendado para ${dataAgendamento}!`
+              : `Transferência de ${valor} para ${nomeExibido} realizada com sucesso!`,
           [
             {
               text: 'OK',
@@ -218,15 +292,17 @@ export default function ConfirmarTransferencia() {
                 </View>
             )}
 
-            <View style={styles.rowOptionWithIcon}>
+            <TouchableOpacity
+                style={styles.rowOptionWithIcon}
+                activeOpacity={0.7}
+                onPress={abrirEditorData}
+            >
               <View>
                 <Text style={styles.labelOption}>Quando</Text>
-                <Text style={styles.valueOption}>Agora</Text>
+                <Text style={styles.valueOption}>{textoQuando}</Text>
               </View>
-              <TouchableOpacity activeOpacity={0.7}>
-                <Feather name="calendar" size={22} color="#00A88F" />
-              </TouchableOpacity>
-            </View>
+              <Feather name="calendar" size={22} color="#00A88F" />
+            </TouchableOpacity>
 
             <View style={styles.rowOptionWithIcon}>
               <Text style={styles.labelOption}>Mensagem</Text>
@@ -257,6 +333,47 @@ export default function ConfirmarTransferencia() {
           </View>
         </View>
 
+        {/* Modal de data do agendamento */}
+        <Modal
+            visible={modalDataVisible}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setModalDataVisible(false)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>Data do agendamento</Text>
+              <Text style={styles.modalSubtitle}>
+                Informe a data (DD/MM/AAAA) em que o Pix será enviado.
+              </Text>
+
+              <TextInput
+                  style={styles.modalInput}
+                  placeholder="Ex.: 15/12/2026"
+                  placeholderTextColor="#999999"
+                  keyboardType="numeric"
+                  value={rascunhoData}
+                  onChangeText={(t) => setRascunhoData(formatarInputData(t))}
+                  maxLength={10}
+              />
+
+              <View style={styles.modalActions}>
+                <TouchableOpacity
+                    style={styles.btnCancelar}
+                    onPress={() => setModalDataVisible(false)}
+                >
+                  <Text style={styles.btnCancelarTexto}>Cancelar</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.btnConfirmar} onPress={salvarData}>
+                  <Text style={styles.btnConfirmarTexto}>Salvar</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Modal de senha */}
         <Modal
             visible={modalSenhaVisible}
             transparent
@@ -267,7 +384,9 @@ export default function ConfirmarTransferencia() {
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>Confirme sua senha</Text>
               <Text style={styles.modalSubtitle}>
-                Deseja enviar {valor} para {nomeExibido}?
+                {isAgendado
+                    ? `Deseja agendar ${valor} para ${nomeExibido} em ${dataAgendamento}?`
+                    : `Deseja enviar ${valor} para ${nomeExibido}?`}
               </Text>
 
               <TextInput

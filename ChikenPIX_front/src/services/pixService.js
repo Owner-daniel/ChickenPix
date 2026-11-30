@@ -1,3 +1,4 @@
+
 import { apiRequest } from './api';
 
 export function buscarConta(numeroConta) {
@@ -13,10 +14,24 @@ export function listarTransacoes() {
 }
 
 // Passo 1 do Pix: cria a transação PENDENTE (não mexe em saldo e não pede senha)
-export function criarPix({ origem, chaveDestino, valor, latitude, longitude, localizacao }) {
+export function criarPix({
+                             origem,
+                             chaveDestino,
+                             valor,
+                             latitude,
+                             longitude,
+                             localizacao,
+                         }) {
     return apiRequest('/pix', {
         method: 'POST',
-        body: JSON.stringify({ origem, chaveDestino, valor, latitude, longitude, localizacao }),
+        body: JSON.stringify({
+            origem,
+            chaveDestino,
+            valor,
+            latitude,
+            longitude,
+            localizacao,
+        }),
     });
 }
 
@@ -46,3 +61,4 @@ export function alterarLimite(numeroConta, novoLimite) {
         body: JSON.stringify({ novoLimite }),
     });
 }
+
