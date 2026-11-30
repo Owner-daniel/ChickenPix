@@ -12,11 +12,58 @@ export function listarTransacoes() {
     return apiRequest('/transacoes');
 }
 
+export function dataBrParaLocalDateTimeISO(dataBr, hora = '09', minuto = '00', segundo = '00') {
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(dataBr ?? '').trim());
+    if (!match) return null;
+    const [, dia, mes, ano] = match;
+    return `${ano}-${mes}-${dia}T${hora}:${minuto}:${segundo}`;
+}
+
 // Passo 1 do Pix: cria a transação PENDENTE (não mexe em saldo e não pede senha)
-export function criarPix({ origem, chaveDestino, valor, latitude, longitude, localizacao }) {
+export function criarPix({
+                             origem,
+                             chaveDestino,
+                             valor,
+                             latitude,
+                             longitude,
+                             localizacao,
+                         }) {
     return apiRequest('/pix', {
         method: 'POST',
-        body: JSON.stringify({ origem, chaveDestino, valor, latitude, longitude, localizacao }),
+        body: JSON.stringify({
+            origem,
+            chaveDestino,
+            valor,
+            latitude,
+            longitude,
+            localizacao,
+        }),
+    });
+}
+
+// Agendamento de Pix: envia para /pix/agendar com senha e dataAgendamento (LocalDateTime)
+export function agendarPix({
+                               origem,
+                               chaveDestino,
+                               valor,
+                               senha,
+                               dataAgendamento,
+                               latitude = null,
+                               longitude = null,
+                               localizacao = null,
+                           }) {
+    return apiRequest('/pix/agendar', {
+        method: 'POST',
+        body: JSON.stringify({
+            origem,
+            chaveDestino,
+            valor,
+            senha,
+            dataAgendamento,
+            latitude,
+            longitude,
+            localizacao,
+        }),
     });
 }
 
