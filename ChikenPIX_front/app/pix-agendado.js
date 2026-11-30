@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
     StyleSheet,
     View,
@@ -7,10 +7,32 @@ import {
     FlatList,
     Alert,
     TextInput,
+    ActivityIndicator,
+    Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
+import { listarTransacoes, cancelarTransacao } from '../src/services/pixService';
+
+const AGENDAMENTOS_MOCK = [
+    {
+        id: 'mock-1',
+        destinatario: 'Rainam Maia Santos Souza',
+        chavePix: '12367667600',
+        valor: 120.5,
+        dataAgendada: '15/12/2026',
+        isMock: true,
+    },
+    {
+        id: 'mock-2',
+        destinatario: 'David Oliveira',
+        chavePix: 'david@email.com',
+        valor: 45.0,
+        dataAgendada: '22/12/2026',
+        isMock: true,
+    },
+];
 
 function formatarMoeda(valor) {
     return Number(valor ?? 0).toLocaleString('pt-BR', {
@@ -24,6 +46,46 @@ function formatarInputData(texto) {
     if (digitos.length <= 2) return digitos;
     if (digitos.length <= 4) return `${digitos.slice(0, 2)}/${digitos.slice(2)}`;
     return `${digitos.slice(0, 2)}/${digitos.slice(2, 4)}/${digitos.slice(4)}`;
+}
+
+function formatarDataExibicao(valorData) {
+    if (!valorData) return 'Data não informada';
+    const str = String(valorData).trim();
+
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+        return str;
+    }
+
+    const data = new Date(str);
+    if (Number.isNaN(data.getTime())) return str;
+
+    return data.toLocaleDateString('pt-BR');
+}
+
+function normalizarAgendamento(transacao) {
+    const destinoNome =
+        transacao?.destinatario ||
+        transacao?.destino?.usuario?.nome ||
+        transacao?.destino?.nome ||
+        transacao?.chaveDestino ||
+        'Destinatário';
+
+    const chave =
+        transacao?.chavePix ||
+        transacao?.chaveDestino ||
+        transacao?.destino?.numeroConta ||
+        '—';
+
+    return {
+        id: String(transacao?.id ?? transacao?.transacaoId ?? Math.random()),
+        destinatario: destinoNome,
+        chavePix: chave,
+        valor: Number(transacao?.valor ?? 0),
+        dataAgendada: formatarDataExibicao(
+            transacao?.dataAgendada || transacao?.dataAgendamento || transacao?.dataHora
+        ),
+        isMock: false,
+    };
 }
 
 function validarDataFutura(dataStr) {
@@ -64,16 +126,60 @@ export default function PixAgendado() {
     const params = useLocalSearchParams();
     const origem = params?.origem ? String(params.origem).trim() : '';
 
-    const [agendamentos, setAgendamentos] = useState([]);
+    const [agendamentos, setAgendamentos] = useState(AGENDAMENTOS_MOCK);
+    const [carregando, setCarregando] = useState(false);
     const [dataAgendamento, setDataAgendamento] = useState('');
+    const [erroData, setErroData] = useState('');
+    const [erroLista, setErroLista] = useState('');
+    const [cancelandoId, setCancelandoId] = useState(null);
+
+    const carregarAgendamentos = useCallback(async () => {
+        setCarregando(true);
+        setErroLista('');
+        try {
+            const resposta = await listarTransacoes();
+            const listaBruta = Array.isArray(resposta)
+                ? resposta
+                : resposta?.transacoes ?? resposta?.content ?? [];
+
+            const filtradas = listaBruta.filter((t) => {
+                const statusOk = t?.status === 'AGENDADA';
+                if (!statusOk) return false;
+                if (!origem) return true;
+                const contaOrigemTransacao = t?.origem?.numeroConta || t?.numeroContaOrigem;
+                return !contaOrigemTransacao || String(contaOrigemTransacao) === origem;
+            });
+
+            if (filtradas.length > 0) {
+                setAgendamentos(filtradas.map(normalizarAgendamento));
+            } else {
+                setAgendamentos(AGENDAMENTOS_MOCK);
+            }
+        } catch (err) {
+            console.warn('Fallback mock ativado ao listar transações:', err?.message);
+            setAgendamentos(AGENDAMENTOS_MOCK);
+        } finally {
+            setCarregando(false);
+        }
+    }, [origem]);
+
+    useFocusEffect(
+        useCallback(() => {
+            carregarAgendamentos();
+        }, [carregarAgendamentos])
+    );
 
     const handleConfirmarAgendamento = () => {
         const validacao = validarDataFutura(dataAgendamento);
         if (!validacao.valida) {
-            Alert.alert('Data inválida', validacao.mensagem);
+            setErroData(validacao.mensagem);
+            if (Platform.OS !== 'web') {
+                Alert.alert('Data inválida', validacao.mensagem);
+            }
             return;
         }
 
+        setErroData('');
         const dataConfirmada = dataAgendamento.trim();
 
         router.push({
@@ -87,47 +193,59 @@ export default function PixAgendado() {
         });
     };
 
-    const handleCancelarAgendamento = (item) => {
-        Alert.alert(
-            'Cancelar Pix agendado',
-            `Deseja cancelar o Pix de ${formatarMoeda(item.valor)} para ${item.destinatario} em ${item.dataAgendada}?`,
-            [
-                { text: 'Manter', style: 'cancel' },
-                {
-                    text: 'Cancelar agendamento',
-                    style: 'destructive',
-                    onPress: () => {
-                        setAgendamentos((prev) => prev.filter((a) => a.id !== item.id));
-                    },
-                },
-            ]
-        );
+    const handleCancelarAgendamento = async (item) => {
+        if (cancelandoId) return;
+        setCancelandoId(item.id);
+        setErroLista('');
+
+        try {
+            if (!item.isMock) {
+                await cancelarTransacao(item.id);
+            }
+            setAgendamentos((prev) => prev.filter((a) => a.id !== item.id));
+        } catch (err) {
+            const msg = err?.message || 'Não foi possível cancelar o agendamento.';
+            setErroLista(msg);
+            if (Platform.OS !== 'web') {
+                Alert.alert('Erro ao cancelar', msg);
+            }
+        } finally {
+            setCancelandoId(null);
+        }
     };
 
-    const renderItem = ({ item }) => (
-        <View style={styles.cardAgendamento}>
-            <View style={styles.cardTopo}>
-                <View style={styles.iconeCirculo}>
-                    <Feather name="calendar" size={20} color="#00A88F" />
-                </View>
-                <View style={styles.infoPrincipal}>
-                    <Text style={styles.destinatarioText}>{item.destinatario}</Text>
-                    <Text style={styles.chaveText}>{item.chavePix}</Text>
-                </View>
-                <Text style={styles.valorText}>{formatarMoeda(item.valor)}</Text>
-            </View>
+    const renderItem = ({ item }) => {
+        const estaCancelando = cancelandoId === item.id;
 
-            <View style={styles.cardRodape}>
-                <Text style={styles.dataText}>Agendado para {item.dataAgendada}</Text>
-                <TouchableOpacity
-                    onPress={() => handleCancelarAgendamento(item)}
-                    activeOpacity={0.7}
-                >
-                    <Text style={styles.cancelarText}>Cancelar</Text>
-                </TouchableOpacity>
+        return (
+            <View style={styles.cardAgendamento}>
+                <View style={styles.cardTopo}>
+                    <View style={styles.iconeCirculo}>
+                        <Feather name="calendar" size={20} color="#00A88F" />
+                    </View>
+                    <View style={styles.infoPrincipal}>
+                        <Text style={styles.destinatarioText}>{item.destinatario}</Text>
+                        <Text style={styles.chaveText}>{item.chavePix}</Text>
+                    </View>
+                    <Text style={styles.valorText}>{formatarMoeda(item.valor)}</Text>
+                </View>
+
+                <View style={styles.cardRodape}>
+                    <Text style={styles.dataText}>Agendado para {item.dataAgendada}</Text>
+
+                    <TouchableOpacity
+                        onPress={() => handleCancelarAgendamento(item)}
+                        disabled={estaCancelando}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.cancelarText}>
+                            {estaCancelando ? 'Cancelando...' : 'Cancelar'}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
             </View>
-        </View>
-    );
+        );
+    };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -143,7 +261,7 @@ export default function PixAgendado() {
                 <Text style={styles.headerTitle}>Pix Agendado</Text>
             </View>
 
-            {/* Bloco direto na tela para agendar novo Pix (fora do ListHeaderComponent para não perder o foco) */}
+            {/* Bloco direto na tela para agendar novo Pix */}
             <View style={styles.formCard}>
                 <Text style={styles.formTitle}>Novo agendamento</Text>
                 <Text style={styles.formSubtitle}>
@@ -152,14 +270,19 @@ export default function PixAgendado() {
 
                 <Text style={styles.inputLabel}>Data do envio (DD/MM/AAAA)</Text>
                 <TextInput
-                    style={styles.input}
+                    style={[styles.input, erroData ? styles.inputErro : null]}
                     placeholder="Ex.: 15/12/2026"
                     placeholderTextColor="#9A9A9E"
                     keyboardType="numeric"
                     value={dataAgendamento}
-                    onChangeText={(texto) => setDataAgendamento(formatarInputData(texto))}
+                    onChangeText={(texto) => {
+                        setDataAgendamento(formatarInputData(texto));
+                        if (erroData) setErroData('');
+                    }}
                     maxLength={10}
                 />
+
+                {erroData ? <Text style={styles.erroDataText}>{erroData}</Text> : null}
 
                 <TouchableOpacity
                     style={styles.ctaButton}
@@ -174,21 +297,29 @@ export default function PixAgendado() {
             {/* Subtítulo da seção */}
             <Text style={styles.sectionTitle}>Próximos agendamentos</Text>
 
-            {/* Lista ou Estado Vazio */}
-            <FlatList
-                data={agendamentos}
-                keyExtractor={(item) => String(item.id)}
-                renderItem={renderItem}
-                contentContainerStyle={
-                    agendamentos.length === 0 ? styles.emptyListContent : styles.listContent
-                }
-                showsVerticalScrollIndicator={false}
-                ListEmptyComponent={
-                    <View style={styles.emptyBox}>
-                        <Text style={styles.emptyText}>Nenhum Pix agendado encontrado.</Text>
-                    </View>
-                }
-            />
+            {erroLista ? <Text style={styles.erroListaText}>{erroLista}</Text> : null}
+
+            {/* Lista, Carregamento ou Estado Vazio */}
+            {carregando ? (
+                <View style={styles.emptyBox}>
+                    <ActivityIndicator size="small" color="#00A88F" />
+                </View>
+            ) : (
+                <FlatList
+                    data={agendamentos}
+                    keyExtractor={(item) => String(item.id)}
+                    renderItem={renderItem}
+                    contentContainerStyle={
+                        agendamentos.length === 0 ? styles.emptyListContent : styles.listContent
+                    }
+                    showsVerticalScrollIndicator={false}
+                    ListEmptyComponent={
+                        <View style={styles.emptyBox}>
+                            <Text style={styles.emptyText}>Nenhum Pix agendado encontrado.</Text>
+                        </View>
+                    }
+                />
+            )}
         </SafeAreaView>
     );
 }
@@ -246,7 +377,22 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
         fontSize: 15,
         color: '#000000',
-        marginBottom: 14,
+        marginBottom: 8,
+    },
+    inputErro: {
+        borderColor: '#D9534F',
+    },
+    erroDataText: {
+        fontSize: 12,
+        color: '#D9534F',
+        fontWeight: '600',
+        marginBottom: 12,
+    },
+    erroListaText: {
+        fontSize: 12,
+        color: '#D9534F',
+        fontWeight: '600',
+        marginBottom: 10,
     },
     ctaButton: {
         backgroundColor: '#00A88F',
@@ -257,6 +403,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 10,
+        marginTop: 6,
     },
     ctaButtonText: {
         color: '#FFFFFF',

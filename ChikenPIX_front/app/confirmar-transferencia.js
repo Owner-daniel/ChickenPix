@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import {
   View,
@@ -15,7 +14,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { criarPix, concluirTransacao, cancelarTransacao } from '../src/services/pixService';
+import {
+  criarPix,
+  agendarPix,
+  dataBrParaLocalDateTimeISO,
+  concluirTransacao,
+  cancelarTransacao,
+} from '../src/services/pixService';
 import { formatarChave, formatarNome } from '../src/utils/formatarChave';
 
 function formatarInputData(texto) {
@@ -137,7 +142,7 @@ export default function ConfirmarTransferencia() {
     router.push({ pathname: '/transferir', params: { origem } });
   };
 
-  // cria a transação PENDENTE e abre o modal de senha
+  // cria a transação PENDENTE (Pix normal) ou abre o modal de senha (Pix agendado)
   const iniciarEnvio = async () => {
     if (!origem) {
       Alert.alert(
@@ -159,6 +164,14 @@ export default function ConfirmarTransferencia() {
       return;
     }
 
+    if (isAgendado) {
+      setTransacaoId(null);
+      setSenha('');
+      setErroSenha('');
+      setModalSenhaVisible(true);
+      return;
+    }
+
     setCriando(true);
     try {
       const t = await criarPix({ origem, chaveDestino, valor: valorNumerico });
@@ -173,7 +186,7 @@ export default function ConfirmarTransferencia() {
     }
   };
 
-  // Cancelar -> transação vira CANCELADA
+  // Cancelar -> transação vira CANCELADA (quando há transação pendente criada)
   const cancelarEnvio = async () => {
     if (enviando) return;
     setModalSenhaVisible(false);
@@ -187,7 +200,7 @@ export default function ConfirmarTransferencia() {
     setTransacaoId(null);
   };
 
-  // Confirmar -> valida a senha e a transação vira CONCLUIDA
+  // Confirmar -> agenda via POST /pix/agendar ou conclui transação pendente via PATCH
   const confirmarEnvioComSenha = async () => {
     if (!senha.trim()) {
       setErroSenha('Digite sua senha para confirmar a transferência.');
@@ -196,7 +209,22 @@ export default function ConfirmarTransferencia() {
 
     setEnviando(true);
     try {
-      await concluirTransacao(transacaoId, senha.trim());
+      if (isAgendado) {
+        const dataIso = dataBrParaLocalDateTimeISO(dataAgendamento, '09', '00', '00');
+        if (!dataIso) {
+          setErroSenha('Data de agendamento inválida.');
+          return;
+        }
+        await agendarPix({
+          origem,
+          chaveDestino,
+          valor: valorNumerico,
+          senha: senha.trim(),
+          dataAgendamento: dataIso,
+        });
+      } else {
+        await concluirTransacao(transacaoId, senha.trim());
+      }
 
       setModalSenhaVisible(false);
       setSenha('');
@@ -219,22 +247,25 @@ export default function ConfirmarTransferencia() {
           ]
       );
     } catch (err) {
-      // Senha errada: o modal continua aberto e a transação segue pendente
+      // Senha errada: o modal continua aberto
       if (err?.status === 401 && /senha incorreta/i.test(err?.message || '')) {
         setErroSenha(err.message);
         setSenha('');
         return;
       }
-      // Saldo, limite, conta bloqueada etc.: cancela a pendente e fecha o modal
+      // Saldo, limite, conta bloqueada etc.: fecha o modal e cancela pendente se houver
       setModalSenhaVisible(false);
       setSenha('');
-      try {
-        await cancelarTransacao(transacaoId);
-      } catch {}
+      if (!isAgendado && transacaoId) {
+        try {
+          await cancelarTransacao(transacaoId);
+        } catch {}
+      }
       setTransacaoId(null);
       Alert.alert(
           'Não foi possível concluir',
-          err?.message || 'Erro ao realizar transferência Pix.'
+          err?.message ||
+          (isAgendado ? 'Erro ao agendar transferência Pix.' : 'Erro ao realizar transferência Pix.')
       );
     } finally {
       setEnviando(false);
