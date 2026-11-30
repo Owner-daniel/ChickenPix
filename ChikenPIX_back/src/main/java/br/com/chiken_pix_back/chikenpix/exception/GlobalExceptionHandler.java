@@ -142,4 +142,11 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.UNAUTHORIZED)
                 .body("Error: A chave pix informada está suspensa.");
     }
+
+    @ExceptionHandler(ChaveAtivaException.class)
+    public ResponseEntity<String> tratarChaveAtiva() {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body("Error: Somenete chaves suspensas podem ser reativadas.");
+    }
 }
