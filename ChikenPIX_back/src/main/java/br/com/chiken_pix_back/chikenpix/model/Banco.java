@@ -232,6 +232,7 @@ public class Banco {
             SenhaPixIncorretaException.class,
             ContaBloqueadaSuspeitaFraudeException.class
     })
+    // 1. Pix imediato: valida status PENDENTE, valida senha e efetiva
     public Transacao concluirTransacao(String id, String senha) {
         Transacao transacao = buscarTransacao(id);
 
@@ -239,26 +240,34 @@ public class Banco {
             throw new StatusInvalidoException("Somente transações pendentes podem ser concluídas!");
         }
 
+        transacao.getOrigem().validarSenha(senha);
+        return efetivarMovimentacao(transacao);
+    }
+
+    // 2. Pix agendado (chamado pelo @Scheduled): valida status AGENDADA e efetiva sem pedir senha
+    @Transactional
+    public Transacao executarTransacaoAgendada(String id) {
+        Transacao transacao = buscarTransacao(id);
+
+        if (transacao.getStatus() != StatusTransacao.AGENDADA) {
+            throw new StatusInvalidoException("Somente transações agendadas podem ser executadas!");
+        }
+
+        return efetivarMovimentacao(transacao);
+    }
+
+    // 3. Lógica comum de débito/crédito e conclusão
+    private Transacao efetivarMovimentacao(Transacao transacao) {
         ContaBancaria origem = transacao.getOrigem();
         ContaBancaria destino = transacao.getDestino();
         BigDecimal valor = transacao.getValor();
-
-        origem.validarSenha(senha);
 
         destino.creditar(valor);
         origem.registrarUsoLimiteDiario(valor);
         origem.debitar(valor);
 
-        transacao.concluir();
+        transacao.concluir(); // Lembre-se: Transacao.concluir() deve aceitar PENDENTE ou AGENDADA
         return transacoes.save(transacao);
-    }
-
-    @Transactional
-    public void executarTransacaoAgendada(String id) {
-        Transacao transacao = buscarTransacao(id);
-        transacao.iniciarExecucao();
-        transacoes.save(transacao);
-        concluirTransacao(id);
     }
 
     @Transactional
