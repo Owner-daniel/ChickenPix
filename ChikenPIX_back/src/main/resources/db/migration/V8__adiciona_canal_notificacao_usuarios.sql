@@ -1,0 +1,1 @@
+ALTER TABLE usuarios ADD COLUMN canal_notificacao VARCHAR(10) NOT NULL DEFAULT 'NENHUM';
