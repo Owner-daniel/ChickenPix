@@ -11,42 +11,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
+import ItemTransacao from '../src/components/ItemTransacao';
 import { buscarNotificacoes } from '../src/services/pixService';
 
-function formatarBRL(valor) {
-    return Number(valor ?? 0).toLocaleString('pt-BR', {
-        style: 'currency',
-        currency: 'BRL',
-    });
-}
-
 function dataDaTransacao(t) {
-    const bruta = t.data ?? t.dataHora ?? t.createdAt ?? null;
-    if (!bruta) return null;
-    const d = new Date(bruta);
-    return isNaN(d.getTime()) ? null : d;
-}
-
-// Normaliza o item vindo da API. Ajuste os campos aqui se o Spring usar outros nomes.
-function normalizarTransacao(t, numeroConta) {
-    const valor = Number(t.valor ?? t.value ?? 0);
-    const data = dataDaTransacao(t);
-    const entrada = t.destino === numeroConta || t.tipo === 'ENTRADA' || t.tipo === 'RECEBIDO';
-
-    return {
-        id: String(t.id ?? `${data?.getTime() ?? ''}-${valor}-${Math.random()}`),
-        descricao: t.descricao ?? t.nomeDestinatario ?? t.nomeRemetente ?? 'Transferência Pix',
-        valor,
-        entrada,
-        data,
-    };
+    const d = new Date(t?.dataHora);
+    return Number.isNaN(d.getTime()) ? null : d;
 }
 
 function agruparPorDia(lista) {
     const grupos = {};
     lista.forEach((item) => {
-        const chave = item.data
-            ? item.data.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
+        const data = dataDaTransacao(item);
+        const chave = data
+            ? data.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
             : 'Sem data';
         if (!grupos[chave]) grupos[chave] = [];
         grupos[chave].push(item);
@@ -75,8 +53,6 @@ export default function Extrato() {
     };
 
     const carregarExtrato = useCallback(async () => {
-        console.log('EXTRATO numeroConta:', JSON.stringify(numeroConta));
-
         if (!numeroConta) {
             setTransacoes([]);
             return;
@@ -87,12 +63,11 @@ export default function Extrato() {
 
         try {
             const resposta = await buscarNotificacoes(numeroConta);
-            console.log('RESPOSTA EXTRATO:', JSON.stringify(resposta)?.slice(0, 500));
-
             const lista = Array.isArray(resposta) ? resposta : resposta?.content ?? [];
-            const normalizadas = lista.map((t) => normalizarTransacao(t, numeroConta));
-            normalizadas.sort((a, b) => (b.data?.getTime() ?? 0) - (a.data?.getTime() ?? 0));
-            setTransacoes(normalizadas);
+            const ordenada = [...lista].sort(
+                (a, b) => (dataDaTransacao(b)?.getTime() ?? 0) - (dataDaTransacao(a)?.getTime() ?? 0)
+            );
+            setTransacoes(ordenada);
         } catch (err) {
             setErro(err.message || 'Não foi possível carregar o extrato.');
         } finally {
@@ -147,25 +122,9 @@ export default function Extrato() {
                     <View key={dia} style={styles.grupo}>
                         <Text style={styles.dataGrupo}>{dia}</Text>
 
-                        {itens.map((item) => (
-                            <View key={item.id} style={styles.linha}>
-                                <View style={styles.linhaEsquerda}>
-                                    <Text style={styles.descricao} numberOfLines={1}>
-                                        {item.descricao}
-                                    </Text>
-                                    <Text style={styles.hora}>
-                                        {item.data
-                                            ? item.data.toLocaleTimeString('pt-BR', {
-                                                  hour: '2-digit',
-                                                  minute: '2-digit',
-                                              })
-                                            : ''}
-                                    </Text>
-                                </View>
-                                <Text style={[styles.valor, item.entrada ? styles.entrada : styles.saida]}>
-                                    {item.entrada ? '+ ' : '- '}
-                                    {formatarBRL(Math.abs(item.valor))}
-                                </Text>
+                        {itens.map((item, idx) => (
+                            <View key={item.id ?? idx} style={styles.linhaWrap}>
+                                <ItemTransacao item={item} mostrarStatus />
                             </View>
                         ))}
                     </View>
@@ -220,18 +179,8 @@ const styles = StyleSheet.create({
         marginBottom: 8,
         textTransform: 'capitalize',
     },
-    linha: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 14,
+    linhaWrap: {
         borderBottomWidth: 1,
         borderBottomColor: '#F2F2F2',
     },
-    linhaEsquerda: { flex: 1, marginRight: 12 },
-    descricao: { color: '#000000', fontSize: 15, fontWeight: '600' },
-    hora: { color: '#6B6B6B', fontSize: 12, marginTop: 2 },
-    valor: { fontSize: 15, fontWeight: '700' },
-    entrada: { color: '#00A88F' },
-    saida: { color: '#000000' },
 });
