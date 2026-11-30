@@ -15,13 +15,13 @@ export default function MeusDadosModal({ visible, onClose, usuario }) {
         usuario?.documento || usuario?.cpf || usuario?.cnpj || '';
 
     const dadosExibicao = [
-        { label: 'Nome completo', valor: usuario?.nome || 'Beatriz Nogueira' },
-        { label: 'CPF / CNPJ', valor: documentoUsuario || '619.482.735-09' },
-        { label: 'E-mail', valor: usuario?.email || 'beatriz.nogueira08@email.com' },
-        { label: 'Telefone', valor: usuario?.telefone || '(88) 99635-1428' },
-        { label: 'Agência', valor: usuario?.agencia || '0001' },
-        { label: 'Conta', valor: usuario?.conta || '22323231' },
-        { label: 'Instituição', valor: usuario?.instituicao || 'ChickenPix S.A.' },
+        { label: 'Nome completo', valor: usuario?.nome || '' },
+        { label: 'CPF / CNPJ', valor: documentoUsuario },
+        { label: 'E-mail', valor: usuario?.email || '' },
+        { label: 'Telefone', valor: usuario?.telefone || '' },
+        { label: 'Agência', valor: usuario?.agencia || '' },
+        { label: 'Conta', valor: usuario?.conta || '' },
+        { label: 'Instituição', valor: usuario?.instituicao || '' },
     ];
 
     return (
