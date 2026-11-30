@@ -18,7 +18,7 @@ export default function PerfilModal({ visible, onClose, usuario }) {
   const handleSair = () => {
     onClose();
     // Exemplo: redirecionar para a tela de login se necessário
-    // router.replace('/login');
+    router.replace('/login');
   };
 
   const handleAbrirMeusDados = () => {
