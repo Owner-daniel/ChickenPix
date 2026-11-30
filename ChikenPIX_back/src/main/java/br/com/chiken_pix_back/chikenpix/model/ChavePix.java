@@ -1,8 +1,8 @@
 package br.com.chiken_pix_back.chikenpix.model;
 
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusChavePix;
-import br.com.chiken_pix_back.chikenpix.enumerations.StatusConta;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoChavePix;
+import br.com.chiken_pix_back.chikenpix.exception.ChaveAtivaException;
 import jakarta.persistence.*;
 import lombok.Getter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -47,5 +47,12 @@ public class ChavePix {
 
     public void suspenderChave(){
         this.status = StatusChavePix.SUSPENSA;
+    }
+
+    public void ativarChave(){
+        if (this.status == StatusChavePix.ATIVA){
+            throw new ChaveAtivaException("Error: Somenete chaves suspensas podem ser reativadas.");
+        }
+        this.status = StatusChavePix.ATIVA;
     }
 }
