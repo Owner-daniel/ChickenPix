@@ -15,10 +15,14 @@ public class NotificacaoAspect {
         this.notificacaoService = notificacaoService;
     }
 
+    private static final org.slf4j.Logger log =
+            org.slf4j.LoggerFactory.getLogger(NotificacaoAspect.class);
+
     @AfterReturning(
             "execution(* br.com.chiken_pix_back.chikenpix.model.Banco.concluirTransacao(..)) "
                     + "|| execution(* br.com.chiken_pix_back.chikenpix.model.Banco.executarTransacaoAgendada(..))")
     public void aposConcluir(JoinPoint jp) {
+        log.info("NotificacaoAspect disparou para a transacao {}", jp.getArgs()[0]);
         notificacaoService.notificarConclusao((String) jp.getArgs()[0]);
     }
 }
