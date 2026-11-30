@@ -74,9 +74,9 @@ public class Transacao {
     }
 
     public void concluir() {
-        if (this.status != StatusTransacao.PENDENTE) {
+        if (this.status != StatusTransacao.PENDENTE && this.status != StatusTransacao.AGENDADA) {
             throw new StatusInvalidoException(
-                    "Somente transações pendentes podem ser concluídas!"
+                    "Somente transações pendentes ou agendadas podem ser concluídas!"
             );
         }
 
