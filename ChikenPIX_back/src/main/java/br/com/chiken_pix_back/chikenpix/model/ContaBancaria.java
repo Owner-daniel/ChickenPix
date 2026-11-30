@@ -164,6 +164,9 @@ public class ContaBancaria {
             throw new ContaNaoBloqueadaException("Error: A conta não está bloqueada por suspeita de fraude.");
         }
         this.status = StatusConta.ATIVA;
+        for (ChavePix chave : chavesPix){
+            chave.ativarChave();
+        }
         this.errosSenha = 0;
     }
 
@@ -182,6 +185,9 @@ public class ContaBancaria {
 
             if (this.errosSenha >= 3) {
                 bloquearPorSuspeitaDeFraude();
+                for (ChavePix chave : chavesPix){
+                    chave.suspenderChave();
+                }
                 this.errosSenha = 0;
                 throw new ContaBloqueadaSuspeitaFraudeException(
                         "Error: Conta bloqueada por suspeita de fraude devido a 3 tentativas de senha incorreta."
