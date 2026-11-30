@@ -1,3 +1,4 @@
+
 import { apiRequest } from './api';
 
 export function buscarConta(numeroConta) {
@@ -19,7 +20,7 @@ export function dataBrParaLocalDateTimeISO(dataBr, hora = '09', minuto = '00', s
     return `${ano}-${mes}-${dia}T${hora}:${minuto}:${segundo}`;
 }
 
-// Passo 1 do Pix: cria a transação PENDENTE (não mexe em saldo e não pede senha)
+
 export function criarPix({
                              origem,
                              chaveDestino,
@@ -41,7 +42,7 @@ export function criarPix({
     });
 }
 
-// Agendamento de Pix: envia para /pix/agendar com senha e dataAgendamento (LocalDateTime)
+
 export function agendarPix({
                                origem,
                                chaveDestino,
@@ -67,7 +68,7 @@ export function agendarPix({
     });
 }
 
-// Passo 2 (Confirmar): valida a senha, debita, credita e conclui
+
 export function concluirTransacao(id, senha) {
     return apiRequest(`/transacoes/${encodeURIComponent(id)}/concluir`, {
         method: 'PATCH',
@@ -75,7 +76,7 @@ export function concluirTransacao(id, senha) {
     });
 }
 
-// Passo 2 (Cancelar)
+
 export function cancelarTransacao(id) {
     return apiRequest(`/transacoes/${encodeURIComponent(id)}/cancelar`, {
         method: 'PATCH',
@@ -86,10 +87,31 @@ export function buscarLimite(numeroConta) {
     return apiRequest(`/contas/${encodeURIComponent(numeroConta)}/limite`);
 }
 
-// O back espera PATCH com { novoLimite }
+
 export function alterarLimite(numeroConta, novoLimite) {
     return apiRequest(`/contas/${encodeURIComponent(numeroConta)}/limite`, {
         method: 'PATCH',
         body: JSON.stringify({ novoLimite }),
+    });
+}
+
+
+export function listarChaves(numConta) {
+    return apiRequest(`/chavespix/conta/${encodeURIComponent(numConta)}`);
+}
+
+
+export function cadastrarChave({ numConta, tipo, chave }) {
+    return apiRequest('/chavespix/cadastrar', {
+        method: 'POST',
+        body: JSON.stringify({ numConta, tipo, chave }),
+    });
+}
+
+
+export function removerChave({ numConta, tipo }) {
+    return apiRequest('/chavespix/remover', {
+        method: 'DELETE',
+        body: JSON.stringify({ numConta, tipo }),
     });
 }
