@@ -17,7 +17,6 @@ export default function PerfilModal({ visible, onClose, usuario }) {
 
   const handleSair = () => {
     onClose();
-    // Exemplo: redirecionar para a tela de login se necessário
     router.replace('/login');
   };
 
@@ -38,13 +37,10 @@ export default function PerfilModal({ visible, onClose, usuario }) {
             <View style={styles.overlay}>
               <TouchableWithoutFeedback>
                 <View style={styles.modalContainer}>
-                  {/* Cabeçalho: Botão Fechar (X) e Notificação (Sino) */}
+                  {/* Cabeçalho: Botão Fechar (X) */}
                   <View style={styles.header}>
                     <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
                       <Ionicons name="close" size={26} color="#2D2D2D" />
-                    </TouchableOpacity>
-                    <TouchableOpacity activeOpacity={0.7}>
-                      <Ionicons name="notifications-outline" size={24} color="#2D2D2D" />
                     </TouchableOpacity>
                   </View>
 
