@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,7 +17,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
-import { listarChaves, cadastrarChave, removerChave } from '../src/services/pixService';
+import {
+  listarChaves,
+  cadastrarChave,
+  removerChave,
+  suspenderChave,
+  reativarChave,
+} from '../src/services/pixService';
+import { formatarChave, mascararEntrada } from '../src/utils/formatarChave';
 
 // Valores aceitos pelo switch do ChavePixController (minúsculas)
 const TIPOS_CADASTRO = [
@@ -25,7 +32,18 @@ const TIPOS_CADASTRO = [
   { valor: 'cnpj', label: 'CNPJ' },
   { valor: 'email', label: 'E-mail' },
   { valor: 'telefone', label: 'Telefone' },
+  { valor: 'aleatoria', label: 'Aleatória' },
 ];
+
+const PLACEHOLDERS = {
+  cpf: '000.000.000-00',
+  cnpj: '00.000.000/0000-00',
+  email: 'seu@email.com',
+  telefone: '(00) 00000-0000',
+};
+
+// tamanho máximo do campo já com máscara
+const MAX_LEN = { cpf: 14, cnpj: 18, telefone: 15 };
 
 const ROTULOS_TIPO = {
   CPF: 'CPF',
@@ -40,22 +58,67 @@ const ICONES_TIPO = {
   TELEFONE: 'phone',
 };
 
-// ChavePixResponse: { id, tipo (enum, ex: "CPF"), chave }
+// Textos e cores do modal de confirmação, por ação
+const ACOES = {
+  excluir: {
+    titulo: 'Excluir',
+    verbo: 'excluir',
+    botao: 'Excluir',
+    cor: '#D9383A',
+    aviso: ' Essa ação não pode ser desfeita.',
+  },
+  suspender: {
+    titulo: 'Suspender',
+    verbo: 'suspender',
+    botao: 'Suspender',
+    cor: '#E69100',
+    aviso: ' Enquanto estiver suspensa, ela não poderá receber Pix. Você pode reativá-la depois.',
+  },
+  reativar: {
+    titulo: 'Reativar',
+    verbo: 'reativar',
+    botao: 'Reativar',
+    cor: '#00A88F',
+    aviso: ' Ela voltará a poder receber Pix.',
+  },
+};
+
+// ChavePixResponse: { id, tipo (enum, ex: "CPF"), chave, status ("ATIVA" | "SUSPENSA") }
 function normalizarChave(item) {
   const tipo = String(item.tipo ?? '').toUpperCase();
+  const valor = String(item.chave ?? '');
+  const status = String(item.status ?? 'ATIVA').toUpperCase();
   return {
-    id: String(item.id ?? `${tipo}-${item.chave}`),
+    id: String(item.id ?? `${tipo}-${valor}`),
     tipo,
     rotulo: ROTULOS_TIPO[tipo] ?? tipo,
-    valor: String(item.chave ?? ''),
+    valor,
+    exibicao: formatarChave(valor, tipo),
+    suspensa: status === 'SUSPENSA',
     icone: ICONES_TIPO[tipo] ?? 'key',
   };
 }
 
 function validarChave(tipo, valor) {
+  if (tipo === 'aleatoria') return null;
   if (!valor) return 'Informe o valor da chave.';
-  if (tipo === 'email' && !valor.includes('@')) return 'Informe um e-mail válido.';
+  const digitos = valor.replace(/\D/g, '');
+  if (tipo === 'cpf' && digitos.length !== 11) return 'O CPF deve ter 11 dígitos.';
+  if (tipo === 'cnpj' && digitos.length !== 14) return 'O CNPJ deve ter 14 dígitos.';
+  if (tipo === 'telefone' && (digitos.length < 10 || digitos.length > 11)) {
+    return 'Informe o telefone com DDD (10 ou 11 dígitos).';
+  }
+  if (tipo === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)) {
+    return 'Informe um e-mail válido.';
+  }
   return null;
+}
+
+// O back normaliza, mas enviamos já limpo: só dígitos (cpf/cnpj/telefone) ou e-mail minúsculo
+function valorParaEnvio(tipo, valor) {
+  if (tipo === 'aleatoria') return '';
+  if (tipo === 'email') return valor.trim().toLowerCase();
+  return valor.replace(/\D/g, '');
 }
 
 export default function Chave() {
@@ -72,14 +135,21 @@ export default function Chave() {
   const [novaChave, setNovaChave] = useState('');
   const [salvando, setSalvando] = useState(false);
 
-  const [chaveParaExcluir, setChaveParaExcluir] = useState(null);
-  const [excluindoId, setExcluindoId] = useState(null);
+  // { tipo: 'excluir' | 'suspender' | 'reativar', chave }
+  const [acao, setAcao] = useState(null);
+  const [processandoId, setProcessandoId] = useState(null);
+
+  // tipos que a conta já tem (o back permite uma chave por tipo)
+  const tiposCadastrados = useMemo(
+      () => new Set(chaves.map((c) => c.tipo.toLowerCase())),
+      [chaves]
+  );
 
   const fecharTela = () => {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace({ pathname: '/', params: { numeroConta: numConta } });
+      router.replace({ pathname: '/home', params: { numeroConta: numConta } });
     }
   };
 
@@ -109,14 +179,28 @@ export default function Chave() {
   );
 
   const abrirModal = () => {
+    const livre = TIPOS_CADASTRO.find((t) => !tiposCadastrados.has(t.valor));
+    if (!livre) {
+      Alert.alert('Atenção', 'Você já cadastrou todos os tipos de chave disponíveis.');
+      return;
+    }
     setNovaChave('');
-    setTipoSelecionado('cpf');
+    setTipoSelecionado(livre.valor);
     setModalVisible(true);
+  };
+
+  const selecionarTipo = (valor) => {
+    setTipoSelecionado(valor);
+    setNovaChave('');
   };
 
   const handleSalvarChave = async () => {
     if (!numConta) {
       Alert.alert('Erro', 'Conta não identificada. Volte à tela inicial e abra as chaves novamente.');
+      return;
+    }
+    if (tiposCadastrados.has(tipoSelecionado)) {
+      Alert.alert('Atenção', 'Você já possui uma chave desse tipo.');
       return;
     }
 
@@ -129,7 +213,11 @@ export default function Chave() {
 
     setSalvando(true);
     try {
-      await cadastrarChave({ numConta, tipo: tipoSelecionado, chave: valor });
+      await cadastrarChave({
+        numConta,
+        tipo: tipoSelecionado,
+        chave: valorParaEnvio(tipoSelecionado, valor),
+      });
       setModalVisible(false);
       await carregarChaves();
     } catch (err) {
@@ -139,34 +227,43 @@ export default function Chave() {
     }
   };
 
-  const abrirConfirmacaoExclusao = (chave) => {
+  const abrirAcao = (tipo, chave) => {
     if (!numConta) {
       Alert.alert('Erro', 'Conta não identificada. Volte à tela inicial e abra as chaves novamente.');
       return;
     }
-    setChaveParaExcluir(chave);
+    setAcao({ tipo, chave });
   };
 
-  const fecharConfirmacaoExclusao = () => {
-    if (excluindoId) return;
-    setChaveParaExcluir(null);
+  const fecharAcao = () => {
+    if (processandoId) return;
+    setAcao(null);
   };
 
-  const confirmarExclusaoChave = async () => {
-    if (!chaveParaExcluir || !numConta) return;
+  const confirmarAcao = async () => {
+    if (!acao || !numConta) return;
 
-    const alvo = chaveParaExcluir;
-    setExcluindoId(alvo.id);
+    const { tipo, chave } = acao;
+    setProcessandoId(chave.id);
     try {
-      await removerChave({ numConta, tipo: alvo.tipo });
-      setChaveParaExcluir(null);
+      if (tipo === 'excluir') {
+        await removerChave({ numConta, tipo: chave.tipo });
+      } else if (tipo === 'suspender') {
+        await suspenderChave({ numConta, tipo: chave.tipo });
+      } else {
+        await reativarChave({ numConta, tipo: chave.tipo });
+      }
+      setAcao(null);
       await carregarChaves();
     } catch (err) {
-      Alert.alert('Erro', err.message || 'Não foi possível excluir a chave.');
+      Alert.alert('Erro', err.message || `Não foi possível ${ACOES[tipo].verbo} a chave.`);
     } finally {
-      setExcluindoId(null);
+      setProcessandoId(null);
     }
   };
+
+  const cfgAcao = acao ? ACOES[acao.tipo] : null;
+  const aleatoria = tipoSelecionado === 'aleatoria';
 
   return (
       <SafeAreaView style={styles.safeArea}>
@@ -209,74 +306,115 @@ export default function Chave() {
                 <Text style={styles.vazio}>Nenhuma chave cadastrada.</Text>
             )}
 
-            {chaves.map((item) => (
-                <View key={item.id} style={styles.chaveItem}>
-                  <View style={styles.iconContainer}>
-                    <Feather name={item.icone} size={22} color="#000000" />
-                  </View>
+            {chaves.map((item) => {
+              const ocupado = processandoId === item.id;
+              return (
+                  <View key={item.id} style={styles.chaveItem}>
+                    <View style={styles.iconContainer}>
+                      <Feather name={item.icone} size={22} color={item.suspensa ? '#9E9E9E' : '#000000'} />
+                    </View>
 
-                  <View style={styles.infoContainer}>
-                    <Text style={styles.tipoTexto}>{item.rotulo}</Text>
-                    <Text style={styles.valorTexto}>{item.valor}</Text>
-                  </View>
+                    <View style={styles.infoContainer}>
+                      <View style={styles.tipoLinha}>
+                        <Text style={[styles.tipoTexto, item.suspensa && styles.textoSuspenso]}>
+                          {item.rotulo}
+                        </Text>
+                        {item.suspensa && (
+                            <View style={styles.badgeSuspensa}>
+                              <Text style={styles.badgeSuspensaTexto}>Suspensa</Text>
+                            </View>
+                        )}
+                      </View>
+                      <Text
+                          style={[styles.valorTexto, item.suspensa && styles.textoSuspenso]}
+                          numberOfLines={1}
+                          ellipsizeMode="middle"
+                      >
+                        {item.exibicao}
+                      </Text>
+                    </View>
 
-                  <TouchableOpacity
-                      style={styles.menuButton}
-                      onPress={() => abrirConfirmacaoExclusao(item)}
-                      disabled={excluindoId === item.id}
-                      activeOpacity={0.7}
-                  >
-                    {excluindoId === item.id ? (
-                        <ActivityIndicator size="small" color="#00A88F" />
+                    {ocupado ? (
+                        <View style={styles.menuButton}>
+                          <ActivityIndicator size="small" color="#00A88F" />
+                        </View>
                     ) : (
-                        <Ionicons name="trash-outline" size={20} color="#000000" />
+                        <>
+                          <TouchableOpacity
+                              style={styles.menuButton}
+                              onPress={() => abrirAcao(item.suspensa ? 'reativar' : 'suspender', item)}
+                              disabled={Boolean(processandoId)}
+                              activeOpacity={0.7}
+                              accessibilityLabel={item.suspensa ? 'Reativar chave' : 'Suspender chave'}
+                          >
+                            <Ionicons
+                                name={item.suspensa ? 'play-circle-outline' : 'pause-circle-outline'}
+                                size={22}
+                                color={item.suspensa ? '#00A88F' : '#E69100'}
+                            />
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                              style={styles.menuButton}
+                              onPress={() => abrirAcao('excluir', item)}
+                              disabled={Boolean(processandoId)}
+                              activeOpacity={0.7}
+                              accessibilityLabel="Excluir chave"
+                          >
+                            <Ionicons name="trash-outline" size={20} color="#000000" />
+                          </TouchableOpacity>
+                        </>
                     )}
-                  </TouchableOpacity>
-                </View>
-            ))}
+                  </View>
+              );
+            })}
           </ScrollView>
         </View>
 
-        {/* Modal de confirmação de exclusão */}
+        {/* Modal de confirmação (excluir / suspender / reativar) */}
         <Modal
             animationType="fade"
             transparent
-            visible={Boolean(chaveParaExcluir)}
-            onRequestClose={fecharConfirmacaoExclusao}
+            visible={Boolean(acao)}
+            onRequestClose={fecharAcao}
         >
-          <TouchableWithoutFeedback onPress={fecharConfirmacaoExclusao}>
+          <TouchableWithoutFeedback onPress={fecharAcao}>
             <View style={styles.confirmOverlay}>
               <TouchableWithoutFeedback>
                 <View style={styles.confirmCard}>
                   <Text style={styles.confirmTitle}>
-                    Excluir {chaveParaExcluir?.rotulo ?? 'chave'}
+                    {cfgAcao?.titulo} {acao?.chave?.rotulo ?? 'chave'}
                   </Text>
                   <Text style={styles.confirmMessage}>
-                    Deseja realmente excluir a chave{' '}
-                    <Text style={styles.confirmDestaque}>{chaveParaExcluir?.valor}</Text>? Essa ação não
-                    pode ser desfeita.
+                    Deseja realmente {cfgAcao?.verbo} a chave{' '}
+                    <Text style={styles.confirmDestaque}>{acao?.chave?.exibicao}</Text>?
+                    {cfgAcao?.aviso}
                   </Text>
 
                   <View style={styles.confirmActions}>
                     <TouchableOpacity
                         style={styles.btnCancelar}
-                        onPress={fecharConfirmacaoExclusao}
-                        disabled={Boolean(excluindoId)}
+                        onPress={fecharAcao}
+                        disabled={Boolean(processandoId)}
                         activeOpacity={0.7}
                     >
                       <Text style={styles.btnCancelarTexto}>Cancelar</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.btnExcluir, excluindoId && styles.btnDesabilitado]}
-                        onPress={confirmarExclusaoChave}
-                        disabled={Boolean(excluindoId)}
+                        style={[
+                          styles.btnConfirmarAcao,
+                          { backgroundColor: cfgAcao?.cor ?? '#D9383A' },
+                          processandoId && styles.btnDesabilitado,
+                        ]}
+                        onPress={confirmarAcao}
+                        disabled={Boolean(processandoId)}
                         activeOpacity={0.8}
                     >
-                      {excluindoId ? (
+                      {processandoId ? (
                           <ActivityIndicator size="small" color="#FFFFFF" />
                       ) : (
-                          <Text style={styles.btnExcluirTexto}>Excluir</Text>
+                          <Text style={styles.btnConfirmarAcaoTexto}>{cfgAcao?.botao}</Text>
                       )}
                     </TouchableOpacity>
                   </View>
@@ -311,11 +449,17 @@ export default function Chave() {
                   <View style={styles.tiposRow}>
                     {TIPOS_CADASTRO.map((t) => {
                       const ativo = tipoSelecionado === t.valor;
+                      const jaTem = tiposCadastrados.has(t.valor);
                       return (
                           <TouchableOpacity
                               key={t.valor}
-                              style={[styles.tipoChip, ativo && styles.tipoChipAtivo]}
-                              onPress={() => setTipoSelecionado(t.valor)}
+                              style={[
+                                styles.tipoChip,
+                                ativo && styles.tipoChipAtivo,
+                                jaTem && styles.tipoChipDesabilitado,
+                              ]}
+                              onPress={() => selecionarTipo(t.valor)}
+                              disabled={jaTem || salvando}
                               activeOpacity={0.7}
                           >
                             <Text style={[styles.tipoChipTexto, ativo && styles.tipoChipTextoAtivo]}>
@@ -326,21 +470,31 @@ export default function Chave() {
                     })}
                   </View>
 
-                  <Text style={styles.modalSubTitle}>Insira o dado para registrar a chave</Text>
-                  <TextInput
-                      style={styles.input}
-                      placeholder={tipoSelecionado === 'email' ? 'seu@email.com' : 'Digite a chave'}
-                      placeholderTextColor="#B0B0B0"
-                      value={novaChave}
-                      onChangeText={setNovaChave}
-                      autoCapitalize="none"
-                      keyboardType={
-                        tipoSelecionado === 'cpf' || tipoSelecionado === 'cnpj' || tipoSelecionado === 'telefone'
-                            ? 'numeric'
-                            : 'default'
-                      }
-                      editable={!salvando}
-                  />
+                  {aleatoria ? (
+                      <Text style={styles.textoAleatoria}>
+                        Vamos gerar automaticamente uma chave única para você. Não é preciso digitar nada.
+                      </Text>
+                  ) : (
+                      <>
+                        <Text style={styles.modalSubTitle}>Insira o dado para registrar a chave</Text>
+                        <TextInput
+                            style={styles.input}
+                            placeholder={PLACEHOLDERS[tipoSelecionado] ?? 'Digite a chave'}
+                            placeholderTextColor="#B0B0B0"
+                            value={novaChave}
+                            onChangeText={(texto) => setNovaChave(mascararEntrada(tipoSelecionado, texto))}
+                            maxLength={MAX_LEN[tipoSelecionado]}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            keyboardType={
+                              tipoSelecionado === 'email'
+                                  ? 'email-address'
+                                  : 'numeric'
+                            }
+                            editable={!salvando}
+                        />
+                      </>
+                  )}
 
                   <View style={styles.buttonContainer}>
                     <TouchableOpacity
@@ -352,7 +506,9 @@ export default function Chave() {
                       {salvando ? (
                           <ActivityIndicator color="#FFFFFF" />
                       ) : (
-                          <Text style={styles.btnRegistrarTexto}>Registrar</Text>
+                          <Text style={styles.btnRegistrarTexto}>
+                            {aleatoria ? 'Gerar chave' : 'Registrar'}
+                          </Text>
                       )}
                     </TouchableOpacity>
                   </View>
@@ -384,10 +540,20 @@ const styles = StyleSheet.create({
   vazio: { textAlign: 'center', color: '#8E8E93', fontSize: 14, marginTop: 24 },
   chaveItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14 },
   iconContainer: { width: 32, alignItems: 'flex-start', justifyContent: 'center' },
-  infoContainer: { flex: 1 },
-  tipoTexto: { fontSize: 16, fontWeight: 'bold', color: '#000000', marginBottom: 2 },
+  infoContainer: { flex: 1, marginRight: 4 },
+  tipoLinha: { flexDirection: 'row', alignItems: 'center', marginBottom: 2 },
+  tipoTexto: { fontSize: 16, fontWeight: 'bold', color: '#000000' },
   valorTexto: { fontSize: 14, color: '#8E8E93' },
-  menuButton: { padding: 8 },
+  textoSuspenso: { color: '#9E9E9E' },
+  badgeSuspensa: {
+    marginLeft: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    backgroundColor: '#FFF1D6',
+  },
+  badgeSuspensaTexto: { fontSize: 11, fontWeight: '700', color: '#B26A00' },
+  menuButton: { padding: 8, minWidth: 36, alignItems: 'center' },
 
   confirmOverlay: {
     flex: 1,
@@ -403,22 +569,9 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 24,
   },
-  confirmTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#000000',
-    marginBottom: 10,
-  },
-  confirmMessage: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#555555',
-    marginBottom: 24,
-  },
-  confirmDestaque: {
-    fontWeight: '700',
-    color: '#000000',
-  },
+  confirmTitle: { fontSize: 18, fontWeight: 'bold', color: '#000000', marginBottom: 10 },
+  confirmMessage: { fontSize: 14, lineHeight: 20, color: '#555555', marginBottom: 24 },
+  confirmDestaque: { fontWeight: '700', color: '#000000' },
   confirmActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -432,24 +585,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E0E0E0',
   },
-  btnCancelarTexto: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#2D2D2D',
-  },
-  btnExcluir: {
-    backgroundColor: '#D9383A',
+  btnCancelarTexto: { fontSize: 14, fontWeight: '600', color: '#2D2D2D' },
+  btnConfirmarAcao: {
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: 20,
     minWidth: 96,
     alignItems: 'center',
   },
-  btnExcluirTexto: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-  },
+  btnConfirmarAcaoTexto: { fontSize: 14, fontWeight: 'bold', color: '#FFFFFF' },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.4)', justifyContent: 'flex-end' },
   modalContent: {
@@ -473,8 +617,10 @@ const styles = StyleSheet.create({
     borderColor: '#E0E0E0',
   },
   tipoChipAtivo: { backgroundColor: '#00A88F', borderColor: '#00A88F' },
+  tipoChipDesabilitado: { opacity: 0.35 },
   tipoChipTexto: { fontSize: 14, color: '#000000', fontWeight: '600' },
   tipoChipTextoAtivo: { color: '#FFFFFF' },
+  textoAleatoria: { fontSize: 14, lineHeight: 20, color: '#555555', marginBottom: 28 },
   input: {
     borderBottomWidth: 1,
     borderBottomColor: '#E0E0E0',
