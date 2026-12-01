@@ -19,6 +19,11 @@ import BotaoPix from '../src/components/BotaoPix';
 import DadosBancariosModal from '../src/components/DadosBancariosModal';
 import PerfilModal from '../src/components/PerfilModal';
 import { buscarConta, buscarExtrato } from '../src/services/pixService';
+import { listarNotificacoesEnviadas } from '../src/services/notificacaoService';
+import {
+    obterChaveNotificacaoMaisRecente,
+    obterUltimaNotificacaoVista,
+} from '../src/utils/notificacaoStorage';
 import { useSessao } from '../src/context/SessaoContext';
 
 function formatarSaldo(valor) {
@@ -53,41 +58,7 @@ export default function Home() {
     const [loading, setLoading] = useState(false);
     const [erroConta, setErroConta] = useState(null);
     const [erroTransacoes, setErroTransacoes] = useState(null);
-
-
-    const carregarDados = useCallback(async () => {
-        if (!numeroContaAtiva) {
-            setConta(null);
-            setTransacoes([]);
-            return;
-        }
-
-        setLoading(true);
-        setErroConta(null);
-        setErroTransacoes(null);
-
-        try {
-            const dadosConta = await buscarConta(numeroContaAtiva);
-            setConta(dadosConta);
-        } catch (err) {
-            setErroConta(err.message || 'Não foi possível carregar a conta.');
-        }
-
-        try {
-            const lista = await buscarExtrato(numeroContaAtiva);
-            setTransacoes(Array.isArray(lista) ? lista : []);
-        } catch (err) {
-            setErroTransacoes(err.message || 'Não foi possível carregar o histórico.');
-        } finally {
-            setLoading(false);
-        }
-    }, [numeroContaAtiva]);
-
-    useFocusEffect(
-        useCallback(() => {
-            carregarDados();
-        }, [carregarDados])
-    );
+    const [temNovaNotificacao, setTemNovaNotificacao] = useState(false);
 
     const nomeCompletoUsuario =
         sessao?.nome ||
@@ -99,6 +70,78 @@ export default function Home() {
     const primeiroNomeUsuario = obterPrimeiroNome(nomeCompletoUsuario);
     const saldoFormatado = conta ? formatarSaldo(conta.saldo) : 'R$ 0,00';
     const numeroContaParaRota = conta?.numeroConta || numeroContaAtiva;
+
+    const verificarNovasNotificacoes = useCallback(async (contaAlvo) => {
+        if (!contaAlvo) {
+            setTemNovaNotificacao(false);
+            return;
+        }
+
+        try {
+            const lista = await listarNotificacoesEnviadas(contaAlvo);
+            const chaveMaisRecente = obterChaveNotificacaoMaisRecente(lista);
+
+            if (!chaveMaisRecente) {
+                setTemNovaNotificacao(false);
+                return;
+            }
+
+            const ultimaVista = await obterUltimaNotificacaoVista(contaAlvo);
+            setTemNovaNotificacao(chaveMaisRecente !== ultimaVista);
+        } catch (_) {
+            // Não bloqueia a home se o serviço de notificações falhar
+        }
+    }, []);
+
+    const carregarDados = useCallback(async () => {
+        if (!numeroContaAtiva) {
+            setConta(null);
+            setTransacoes([]);
+            setTemNovaNotificacao(false);
+            return;
+        }
+
+        setLoading(true);
+        setErroConta(null);
+        setErroTransacoes(null);
+
+        let contaAtualizada = null;
+
+        try {
+            const dadosConta = await buscarConta(numeroContaAtiva);
+            contaAtualizada = dadosConta;
+            setConta(dadosConta);
+        } catch (err) {
+            setErroConta(err.message || 'Não foi possível carregar a conta.');
+        }
+
+        try {
+            const lista = await buscarExtrato(numeroContaAtiva);
+            setTransacoes(Array.isArray(lista) ? lista : []);
+        } catch (err) {
+            setErroTransacoes(err.message || 'Não foi possível carregar o histórico.');
+        }
+
+        const contaParaNotif = contaAtualizada?.numeroConta || numeroContaAtiva;
+        await verificarNovasNotificacoes(contaParaNotif);
+
+        setLoading(false);
+    }, [numeroContaAtiva, verificarNovasNotificacoes]);
+
+    useFocusEffect(
+        useCallback(() => {
+            carregarDados();
+        }, [carregarDados])
+    );
+
+    const handleAbrirNotificacoes = () => {
+        if (!numeroContaParaRota) return;
+        setTemNovaNotificacao(false);
+        router.push({
+            pathname: '/notificacoes',
+            params: { numeroConta: numeroContaParaRota },
+        });
+    };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -121,6 +164,8 @@ export default function Home() {
                     nome={primeiroNomeUsuario}
                     onPressPerfil={() => setDadosBancariosVisible(true)}
                     onPressMenu={() => setPerfilVisible(true)}
+                    onPressNotificacoes={handleAbrirNotificacoes}
+                    temNovaNotificacao={temNovaNotificacao}
                 />
 
                 {erroConta && (
