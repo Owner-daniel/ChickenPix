@@ -5,8 +5,8 @@ export function buscarConta(numeroConta) {
     return apiRequest(`/contas/${encodeURIComponent(numeroConta)}`);
 }
 
-export function buscarNotificacoes(numeroConta) {
-    return apiRequest(`/api/notificacoes/${encodeURIComponent(numeroConta)}`);
+export function buscarExtrato(numeroConta) {
+    return apiRequest(`/extrato/${encodeURIComponent(numeroConta)}`);
 }
 
 export function listarTransacoes() {

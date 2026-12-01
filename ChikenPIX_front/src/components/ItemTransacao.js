@@ -31,10 +31,6 @@ const corStatus = (status) => {
     return '#757575';
 };
 
-/**
- * item: { id, valor, status, dataHora, direcao: 'ENVIADO' | 'RECEBIDO', contraparteNome }
- * mostrarStatus: true no extrato (sempre mostra o status). Na home, só mostra se não for concluída.
- */
 export default function ItemTransacao({ item, mostrarStatus = false }) {
     const enviada = item.direcao === 'ENVIADO';
     const cancelada = item.status === 'CANCELADA';

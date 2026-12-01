@@ -18,7 +18,7 @@ import HistoricoTransferencia from '../src/components/HistoricoTransferencia';
 import BotaoPix from '../src/components/BotaoPix';
 import DadosBancariosModal from '../src/components/DadosBancariosModal';
 import PerfilModal from '../src/components/PerfilModal';
-import { buscarConta, buscarNotificacoes } from '../src/services/pixService';
+import { buscarConta, buscarExtrato } from '../src/services/pixService';
 import { useSessao } from '../src/context/SessaoContext';
 
 function formatarSaldo(valor) {
@@ -54,6 +54,7 @@ export default function Home() {
     const [erroConta, setErroConta] = useState(null);
     const [erroTransacoes, setErroTransacoes] = useState(null);
 
+
     const carregarDados = useCallback(async () => {
         if (!numeroContaAtiva) {
             setConta(null);
@@ -73,7 +74,7 @@ export default function Home() {
         }
 
         try {
-            const lista = await buscarNotificacoes(numeroContaAtiva);
+            const lista = await buscarExtrato(numeroContaAtiva);
             setTransacoes(Array.isArray(lista) ? lista : []);
         } catch (err) {
             setErroTransacoes(err.message || 'Não foi possível carregar o histórico.');
