@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { consultarChave } from '../src/services/chaveService';
 
 // TODO: substituir pelos dados que virão da integração de contatos
 const CONTATOS_MOCK = [
@@ -31,16 +32,17 @@ export default function Transferir() {
   const origem = params?.origem ? String(params.origem).trim() : '';
 
   const [chaveDestino, setChaveDestino] = useState('');
+  const [consultando, setConsultando] = useState(false);
 
   const fecharTela = () => {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.push('/');
+      router.replace({ pathname: '/home', params: { numeroConta: origem } });
     }
   };
 
-  const irParaValor = ({ nome, chave, cpf }) => {
+  const irParaValor = ({ nome, chave, cpf, tipo }) => {
     router.push({
       pathname: '/valor-transferencia',
       params: {
@@ -49,17 +51,29 @@ export default function Transferir() {
         nome,
         chave,
         cpf: cpf || '',
+        tipo: tipo || '',
       },
     });
   };
 
-  const avancarComChave = () => {
+  const avancarComChave = async () => {
     const chaveLimpa = chaveDestino.trim();
     if (!chaveLimpa) {
       Alert.alert('Chave obrigatória', 'Informe a chave Pix de quem vai receber.');
       return;
     }
-    irParaValor({ nome: chaveLimpa, chave: chaveLimpa, cpf: '' });
+    if (consultando) return;
+
+    setConsultando(true);
+    try {
+      // busca o titular da chave (nome, cpf mascarado e tipo) no back
+      const dest = await consultarChave(chaveLimpa);
+      irParaValor({ nome: dest.nome, chave: chaveLimpa, cpf: dest.cpf, tipo: dest.tipo });
+    } catch (err) {
+      Alert.alert('Chave não encontrada', err?.message || 'Confira a chave e tente novamente.');
+    } finally {
+      setConsultando(false);
+    }
   };
 
   return (
@@ -93,8 +107,13 @@ export default function Transferir() {
             />
           </View>
 
-          <TouchableOpacity style={styles.btnContinuar} onPress={avancarComChave} activeOpacity={0.85}>
-            <Text style={styles.btnContinuarTexto}>Continuar</Text>
+          <TouchableOpacity
+              style={[styles.btnContinuar, consultando && { opacity: 0.7 }]}
+              onPress={avancarComChave}
+              disabled={consultando}
+              activeOpacity={0.85}
+          >
+            <Text style={styles.btnContinuarTexto}>{consultando ? 'Consultando...' : 'Continuar'}</Text>
           </TouchableOpacity>
 
           <Text style={styles.subtitulo}>Você pagou recentemente</Text>

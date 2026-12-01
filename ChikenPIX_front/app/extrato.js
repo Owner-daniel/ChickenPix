@@ -52,7 +52,7 @@ export default function Extrato() {
             router.back();
         } else {
             router.replace({
-                pathname: '/',
+                pathname: '/home',
                 params: { numeroConta },
             });
         }

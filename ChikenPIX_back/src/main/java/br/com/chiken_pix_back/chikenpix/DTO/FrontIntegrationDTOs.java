@@ -3,6 +3,7 @@ package br.com.chiken_pix_back.chikenpix.DTO;
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusConta;
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusTransacao;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoChavePix;
+import br.com.chiken_pix_back.chikenpix.enumerations.StatusChavePix;
 import br.com.chiken_pix_back.chikenpix.model.ChavePix;
 import br.com.chiken_pix_back.chikenpix.model.ContaBancaria;
 import br.com.chiken_pix_back.chikenpix.model.Transacao;
@@ -60,10 +61,11 @@ public final class FrontIntegrationDTOs {
     public record ChavePixResponse(
             Long id,
             TipoChavePix tipo,
-            String chave
+            String chave,
+            StatusChavePix status
     ) {
         public static ChavePixResponse from(ChavePix c) {
-            return new ChavePixResponse(c.getId(), c.getTipoChave(), c.getChave());
+            return new ChavePixResponse(c.getId(), c.getTipoChave(), c.getChave(), c.getStatus());
         }
     }
 

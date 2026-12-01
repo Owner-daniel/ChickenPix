@@ -24,7 +24,7 @@ export default function OpcoesPix() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.push('/');
+      router.replace({ pathname: '/home', params: { numeroConta: origem } });
     }
   };
 
