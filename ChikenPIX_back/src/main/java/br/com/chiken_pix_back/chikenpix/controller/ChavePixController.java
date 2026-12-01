@@ -71,6 +71,25 @@ public class ChavePixController {
         banco.suspenderChavePix(numeroConta, tipoChave);
     }
 
+    @PatchMapping("/{numeroConta}/{tipo}/ativar")
+    public void reativarChavePix(
+            @PathVariable String numeroConta,
+            @PathVariable String tipo
+    ) {
+        TipoChavePix tipoChave = switch (tipo.toLowerCase()) {
+            case "email" -> TipoChavePix.EMAIL;
+            case "telefone" -> TipoChavePix.TELEFONE;
+            case "cpf" -> TipoChavePix.CPF;
+            case "cnpj" -> TipoChavePix.CNPJ;
+            case "aleatoria" -> TipoChavePix.ALEATORIA;
+            default -> throw new IllegalArgumentException(
+                    "Tipo de chave Pix inválido: " + tipo
+            );
+        };
+
+        banco.reativarChavePix(numeroConta, tipoChave);
+    }
+
     public record ConsultaChavePixResponse(String nome, String cpf, String tipo) {}
 
     @GetMapping("/consultar")

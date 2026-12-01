@@ -208,6 +208,13 @@ public class Banco {
         chaves.save(chave);
     }
 
+    public void reativarChavePix(String numeroConta, TipoChavePix tipo){
+        ContaBancaria conta = getConta(numeroConta);
+        ChavePix chave = conta.buscarChavePix(tipo);
+        chave.ativarChave();
+        chaves.save(chave);
+    }
+
     public void addTransacao(Transacao transacao) {
         transacoes.save(transacao);
     }
