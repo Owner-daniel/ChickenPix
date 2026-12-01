@@ -107,3 +107,17 @@ export function removerChave({ numConta, tipo }) {
         body: JSON.stringify({ numConta, tipo }),
     });
 }
+
+export function suspenderChave({ numConta, tipo }) {
+    return apiRequest(
+        `/chavespix/${encodeURIComponent(numConta)}/${encodeURIComponent(String(tipo).toLowerCase())}/suspender`,
+        { method: 'PATCH' }
+    );
+}
+
+export function reativarChave({ numConta, tipo }) {
+    return apiRequest(
+        `/chavespix/${encodeURIComponent(numConta)}/${encodeURIComponent(String(tipo).toLowerCase())}/ativar`,
+        { method: 'PATCH' }
+    );
+}
