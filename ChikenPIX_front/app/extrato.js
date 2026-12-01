@@ -12,7 +12,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import ItemTransacao from '../src/components/ItemTransacao';
-import { buscarNotificacoes } from '../src/services/pixService';
+import { useSessao } from '../src/context/SessaoContext';
+import { buscarExtrato } from '../src/services/pixService';
 
 function dataDaTransacao(t) {
     const d = new Date(t?.dataHora);
@@ -35,7 +36,12 @@ function agruparPorDia(lista) {
 export default function Extrato() {
     const router = useRouter();
     const params = useLocalSearchParams();
-    const numeroConta = params?.numeroConta ? String(params.numeroConta) : '';
+    const { sessao } = useSessao();
+
+    const numeroConta =
+        (params?.numeroConta ? String(params.numeroConta) : '') ||
+        (params?.origem ? String(params.origem) : '') ||
+        String(sessao?.conta?.numeroConta || sessao?.numeroConta || '');
 
     const [transacoes, setTransacoes] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -62,7 +68,7 @@ export default function Extrato() {
         setErro(null);
 
         try {
-            const resposta = await buscarNotificacoes(numeroConta);
+            const resposta = await buscarExtrato(numeroConta);
             const lista = Array.isArray(resposta) ? resposta : resposta?.content ?? [];
             const ordenada = [...lista].sort(
                 (a, b) => (dataDaTransacao(b)?.getTime() ?? 0) - (dataDaTransacao(a)?.getTime() ?? 0)
