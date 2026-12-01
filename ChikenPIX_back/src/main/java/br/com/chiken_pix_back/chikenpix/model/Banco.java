@@ -208,9 +208,13 @@ public class Banco {
         chaves.save(chave);
     }
 
-    public void reativarChavePix(String numeroConta, TipoChavePix tipo){
+    @Transactional
+    public void reativarChavePix(String numeroConta, TipoChavePix tipo) {
         ContaBancaria conta = getConta(numeroConta);
         ChavePix chave = conta.buscarChavePix(tipo);
+        if (chave == null) {
+            throw new ChaveNaoEncontradaException("Error: Chave Pix não encontrada.");
+        }
         chave.ativarChave();
         chaves.save(chave);
     }
