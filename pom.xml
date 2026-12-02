@@ -103,6 +103,26 @@
 
 
     <build>
+
+        <!-- Localização do código principal -->
+        <sourceDirectory>
+            ChikenPIX_back/src/main/java
+        </sourceDirectory>
+
+        <!-- Localização dos testes -->
+        <testSourceDirectory>
+            ChikenPIX_back/src/test/java
+        </testSourceDirectory>
+
+        <!-- Localização dos recursos -->
+        <resources>
+            <resource>
+                <directory>
+                    ChikenPIX_back/src/main/resources
+                </directory>
+            </resource>
+        </resources>
+
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

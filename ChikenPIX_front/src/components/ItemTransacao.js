@@ -20,6 +20,7 @@ const rotuloStatus = (status, enviada) => {
         case 'CONCLUIDA': return enviada ? 'Enviado' : 'Recebido';
         case 'CANCELADA': return 'Cancelado';
         case 'PENDENTE': return 'Pendente';
+        case 'AGENDADA': return 'Agendado';
         case 'ESTORNADA': return 'Estornado';
         default: return status || '';
     }
