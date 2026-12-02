@@ -183,7 +183,6 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '700',
         marginBottom: 8,
-        textTransform: 'capitalize',
     },
     linhaWrap: {
         borderBottomWidth: 1,

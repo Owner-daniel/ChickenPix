@@ -2,12 +2,24 @@ import React from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import ItemTransacao from './ItemTransacao';
 
-// `transacoes` vem de buscarNotificacoes(): [{ id, valor, status, dataHora, direcao, contraparteNome }]
+function ehHoje(dataHora) {
+  const d = new Date(dataHora);
+  if (Number.isNaN(d.getTime())) return false;
+  const agora = new Date();
+  return (
+      d.getFullYear() === agora.getFullYear() &&
+      d.getMonth() === agora.getMonth() &&
+      d.getDate() === agora.getDate()
+  );
+}
+
 export default function HistoricoTransferencia({
                                                  transacoes = [],
                                                  loading = false,
                                                  error = null,
                                                }) {
+  const doDia = transacoes.filter((t) => ehHoje(t?.dataHora));
+
   return (
       <View style={styles.container}>
         <Text style={styles.titulo}>Histórico de Transferência</Text>
@@ -26,15 +38,15 @@ export default function HistoricoTransferencia({
             </View>
         )}
 
-        {!loading && !error && transacoes.length === 0 && (
+        {!loading && !error && doDia.length === 0 && (
             <View style={styles.estadoCentro}>
-              <Text style={styles.textoVazio}>Nenhuma transferência encontrada.</Text>
+              <Text style={styles.textoVazio}>Nenhuma transferência hoje.</Text>
             </View>
         )}
 
         {!loading &&
             !error &&
-            transacoes.map((item, idx) => (
+            doDia.map((item, idx) => (
                 <ItemTransacao key={item?.id || idx} item={item} />
             ))}
       </View>
