@@ -28,9 +28,6 @@ export default function OpcoesPix() {
     }
   };
 
-  // Mantém a conta de origem ao navegar para as próximas telas
-  // Cada tela espera um nome de parâmetro diferente: transferir usa `origem`,
-  // extrato/limite usam `numeroConta` e chave usa `numConta`.
   const ir = (pathname) =>
       router.push({ pathname, params: { ...params, origem, numeroConta: origem, numConta: origem } });
 
@@ -54,7 +51,7 @@ export default function OpcoesPix() {
                 <Text style={styles.labelGrid}>Transferir</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.itemGrid} activeOpacity={0.7} onPress={emBreve}>
+              <TouchableOpacity style={styles.itemGrid} activeOpacity={0.7} onPress={() => ir('/pix-agendado')}>
                 <View style={styles.circulo}>
                   <MaterialCommunityIcons name="calendar-clock-outline" size={30} color="#000000" />
                 </View>
