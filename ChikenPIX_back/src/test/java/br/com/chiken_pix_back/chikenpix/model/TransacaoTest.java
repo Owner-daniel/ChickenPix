@@ -95,7 +95,7 @@ public class TransacaoTest {
         assertThatThrownBy(() -> transacao.cancelar())
                 .isInstanceOf(StatusInvalidoException.class)
                 .hasMessageContaining(
-                        "Somente transações pendentes podem ser canceladas!"
+                        "Somente transações pendentes ou agendadas podem ser canceladas!"
                 );
     }
 }

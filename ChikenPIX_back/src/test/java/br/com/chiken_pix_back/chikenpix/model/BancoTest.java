@@ -3,6 +3,7 @@ package br.com.chiken_pix_back.chikenpix.model;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoChavePix;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoTransacao;
 import br.com.chiken_pix_back.chikenpix.exception.CPFInvalidoException;
+import br.com.chiken_pix_back.chikenpix.exception.ChaveNaoEncontradaException;
 import br.com.chiken_pix_back.chikenpix.exception.IdNaoEncontradoException;
 import br.com.chiken_pix_back.chikenpix.repository.ChavePixRepository;
 import br.com.chiken_pix_back.chikenpix.repository.ContaBancariaRepository;
@@ -210,21 +211,12 @@ class BancoTest {
     }
 
     @Test
-    @DisplayName("Deve retornar null quando a chave PIX nao existir")
-    void deveRetornarNullQuandoChaveNaoExistir() {
-        banco.cadastrarUsuario(
-                "Carlos",
-                "carlos@email.com",
-                "946.950.340-30",
-                "Senha@123",
-                null,
-                "88999998888"
-        );
-
-        // Nenhum stub configurado para "111.222.333-44" -> mock retorna Optional.empty() por padrão
-        ContaBancaria encontrada = banco.buscarConta("111.222.333-44");
-
-        assertThat(encontrada).isNull();
+    @DisplayName("Deve lançar exceção quando a chave PIX não existir")
+    void deveLancarExcecaoQuandoChaveNaoExistir() {
+        // O repositório mockado não possui a chave informada.
+        assertThatThrownBy(() -> banco.buscarConta("111.222.333-44"))
+                .isInstanceOf(ChaveNaoEncontradaException.class)
+                .hasMessageContaining("Chave Pix não encontrada");
     }
 
     @Test
