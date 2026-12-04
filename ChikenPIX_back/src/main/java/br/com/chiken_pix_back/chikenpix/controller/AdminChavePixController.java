@@ -60,7 +60,7 @@ public class AdminChavePixController {
     public ResponseEntity<Void> suspenderUma(@PathVariable Long id,
                                              @RequestHeader("X-Usuario-Id") String adminId) {
         adminGuard.exigirAdmin(adminId);
-        chavePixAdminService.suspenderChave(id);
+        chavePixAdminService.suspenderChave(id, adminId);
         return ResponseEntity.noContent().build();
     }
 
@@ -68,7 +68,7 @@ public class AdminChavePixController {
     public ResponseEntity<Void> suspenderTodasDoCpf(@PathVariable String cpf,
                                                     @RequestHeader("X-Usuario-Id") String adminId) {
         adminGuard.exigirAdmin(adminId);
-        chavePixAdminService.suspenderTodasDoCpf(cpf);
+        chavePixAdminService.suspenderTodasDoCpf(cpf, adminId);
         return ResponseEntity.noContent().build();
     }
 }
