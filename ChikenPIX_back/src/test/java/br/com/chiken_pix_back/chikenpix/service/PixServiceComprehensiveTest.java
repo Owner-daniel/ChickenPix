@@ -6,6 +6,9 @@ import br.com.chiken_pix_back.chikenpix.model.*;
 import br.com.chiken_pix_back.chikenpix.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -32,7 +35,7 @@ class PixServiceComprehensiveTest {
         banco.origem=u.getConta(); banco.origem.creditar(new BigDecimal("1000"));
         Usuario d=new Usuario("Joao Silva","joao@email.com","12345678902","Senha@123",null,"85999997777");
         banco.destino=d.getConta();
-        service=new PixService(banco);
+        service=new PixService(banco, Mockito.mock(AtividadeService.class));
     }
     @Test void realizaPixERegistraTransacaoPendente() {
         Transacao t=service.realizarPix(banco.origem.getNumeroConta(),"chave-destino",new BigDecimal("10"),"Senha@123");
