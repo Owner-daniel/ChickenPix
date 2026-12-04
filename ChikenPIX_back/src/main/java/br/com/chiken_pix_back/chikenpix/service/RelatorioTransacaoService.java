@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 
@@ -25,16 +26,21 @@ public class RelatorioTransacaoService {
     }
 
     @Transactional(readOnly = true)
-    public List<Transacao> listarTransacoesDoUsuario(String usuarioId) {
+    public String numeroContaDoUsuario(String usuarioId) {
         Usuario usuario = userRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+        if (usuario.getConta() == null) {
+            return null;
+        }
+        return usuario.getConta().getNumeroConta();
+    }
 
-        ContaBancaria conta = usuario.getConta();
-        if (conta == null) {
+    @Transactional(readOnly = true)
+    public List<Transacao> listarTransacoesDoUsuario(String usuarioId) {
+        String numeroConta = numeroContaDoUsuario(usuarioId);
+        if (numeroConta == null) {
             return List.of();
         }
-
-        String numeroConta = conta.getNumeroConta();
 
         return transacaoRepository.findAll().stream()
                 .filter(t -> envolveConta(t, numeroConta))
@@ -44,14 +50,12 @@ public class RelatorioTransacaoService {
     }
 
     @Transactional(readOnly = true)
-      public String numeroContaDoUsuario(String usuarioId) {
-         Usuario usuario = userRepository.findById(usuarioId)
-                  .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
-         if (usuario.getConta() == null) {
-            return null;
-         }
-         return usuario.getConta().getNumeroConta();
-      }
+    public List<Transacao> listarTransacoesPorData(LocalDate data) {
+        return transacaoRepository.findAll().stream()
+                .filter(t -> t.getDataExibicao() != null && data.equals(t.getDataExibicao().toLocalDate()))
+                .sorted(Comparator.comparing(Transacao::getDataExibicao))
+                .toList();
+    }
 
     private boolean envolveConta(Transacao t, String numeroConta) {
         boolean enviada = t.getOrigem() != null && numeroConta.equals(t.getOrigem().getNumeroConta());
