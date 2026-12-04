@@ -1,5 +1,6 @@
 package br.com.chiken_pix_back.chikenpix.service;
 
+import br.com.chiken_pix_back.chikenpix.enumerations.TipoAtividade;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoTransacao;
 import br.com.chiken_pix_back.chikenpix.exception.ChaveNaoEncontradaException;
 import br.com.chiken_pix_back.chikenpix.exception.SaldoInsuficienteException;
@@ -19,9 +20,11 @@ import java.time.LocalDateTime;
 public class PixService {
 
     private final Banco banco;
+    private final AtividadeService atividadeService;
 
-    public PixService(Banco banco) {
+    public PixService(Banco banco, AtividadeService atividadeService) {
         this.banco = banco;
+        this.atividadeService = atividadeService;
     }
 
     public void realizarPix(
@@ -80,6 +83,13 @@ public class PixService {
         transacao.registrarLocalizacao(latitude, longitude, localizacao);
 
         banco.addTransacao(transacao);
+
+        atividadeService.registrar(
+                origem.getUsuario().getId(),
+                TipoAtividade.TRANSFERENCIA,
+                "Pix de R$ " + valor + " criado para a conta " + destino.getNumeroConta()
+        );
+
         return transacao;
     }
 
@@ -111,6 +121,13 @@ public class PixService {
 
         Transacao transacao = Transacao.agendada(origem, destino, valor, dataAgendamento);
         banco.addTransacao(transacao);
+
+        atividadeService.registrar(
+                origem.getUsuario().getId(),
+                TipoAtividade.TRANSFERENCIA,
+                "Pix agendado de R$ " + valor + " para " + dataAgendamento
+        );
+
         return transacao;
     }
 }
