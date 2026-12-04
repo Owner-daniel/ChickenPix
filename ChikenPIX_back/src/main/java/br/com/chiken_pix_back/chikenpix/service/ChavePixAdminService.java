@@ -1,5 +1,6 @@
 package br.com.chiken_pix_back.chikenpix.service;
 
+import br.com.chiken_pix_back.chikenpix.enumerations.TipoAtividade;
 import br.com.chiken_pix_back.chikenpix.model.ChavePix;
 import br.com.chiken_pix_back.chikenpix.model.ContaBancaria;
 import br.com.chiken_pix_back.chikenpix.repository.ContaBancariaRepository;
@@ -14,9 +15,11 @@ import java.util.List;
 public class ChavePixAdminService {
 
     private final ContaBancariaRepository contaRepository;
+    private final AtividadeService atividadeService;
 
-    public ChavePixAdminService(ContaBancariaRepository contaRepository) {
+    public ChavePixAdminService(ContaBancariaRepository contaRepository, AtividadeService atividadeService) {
         this.contaRepository = contaRepository;
+        this.atividadeService = atividadeService;
     }
 
     @Transactional(readOnly = true)
@@ -25,12 +28,14 @@ public class ChavePixAdminService {
     }
 
     @Transactional
-    public void suspenderChave(Long chaveId) {
+    public void suspenderChave(Long chaveId, String adminId) {
         for (ContaBancaria conta : contaRepository.findAll()) {
             for (ChavePix chave : conta.getChavesPix()) {
                 if (chave.getId().equals(chaveId)) {
                     chave.suspenderChave();
                     contaRepository.save(conta);
+                    atividadeService.registrar(adminId, TipoAtividade.SUSPENSAO,
+                            "Chave " + chave.getChave() + " suspensa");
                     return;
                 }
             }
@@ -39,7 +44,7 @@ public class ChavePixAdminService {
     }
 
     @Transactional
-    public int suspenderTodasDoCpf(String cpf) {
+    public int suspenderTodasDoCpf(String cpf, String adminId) {
         List<ContaBancaria> contas = contaRepository.findAll().stream()
                 .filter(c -> cpf.equals(c.getUsuario().getCpf()))
                 .toList();
@@ -56,6 +61,9 @@ public class ChavePixAdminService {
             }
             contaRepository.save(conta);
         }
+
+        atividadeService.registrar(adminId, TipoAtividade.SUSPENSAO,
+                "Todas as chaves do CPF " + cpf + " suspensas (" + total + ")");
         return total;
     }
 }
