@@ -2,8 +2,10 @@ package br.com.chiken_pix_back.chikenpix.controller;
 
 import br.com.chiken_pix_back.chikenpix.DTO.FrontIntegrationDTOs.LoginRequest;
 import br.com.chiken_pix_back.chikenpix.DTO.FrontIntegrationDTOs.UsuarioLoginResponse;
+import br.com.chiken_pix_back.chikenpix.enumerations.TipoAtividade;
 import br.com.chiken_pix_back.chikenpix.model.Banco;
 import br.com.chiken_pix_back.chikenpix.model.Usuario;
+import br.com.chiken_pix_back.chikenpix.service.AtividadeService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,9 +14,11 @@ import org.springframework.web.bind.annotation.*;
 public class UsuarioController {
 
     private final Banco banco;
+    private final AtividadeService atividadeService;
 
-    public UsuarioController(Banco banco) {
+    public UsuarioController(Banco banco, AtividadeService atividadeService) {
         this.banco = banco;
+        this.atividadeService = atividadeService;
     }
 
     public record CadastrarUsuarioRequest(
@@ -28,6 +32,7 @@ public class UsuarioController {
     @PostMapping("/login")
     public UsuarioLoginResponse login(@RequestBody LoginRequest req) {
         Usuario usuario = banco.autenticarUsuario(req.email(), req.senha());
+        atividadeService.registrar(usuario.getId(), TipoAtividade.LOGIN, "Login realizado");
         return UsuarioLoginResponse.from(usuario);
     }
 
@@ -43,6 +48,6 @@ public class UsuarioController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> remover(@PathVariable String id) {
         banco.removerUsuario(id);
-        return ResponseEntity.noContent().build(); // retorna status 204 (sucesso sem conteúdo)
+        return ResponseEntity.noContent().build();
     }
 }
