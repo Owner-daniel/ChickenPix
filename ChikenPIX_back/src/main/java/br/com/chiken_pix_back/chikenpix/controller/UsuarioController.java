@@ -5,7 +5,10 @@ import br.com.chiken_pix_back.chikenpix.DTO.FrontIntegrationDTOs.UsuarioLoginRes
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoAtividade;
 import br.com.chiken_pix_back.chikenpix.model.Banco;
 import br.com.chiken_pix_back.chikenpix.model.Usuario;
+<<<<<<< HEAD
 import br.com.chiken_pix_back.chikenpix.service.AdminGuard;
+=======
+>>>>>>> 9e135af (feat: histórico de atividades e registro de login)
 import br.com.chiken_pix_back.chikenpix.service.AtividadeService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,12 +19,19 @@ public class UsuarioController {
 
     private final Banco banco;
     private final AtividadeService atividadeService;
+<<<<<<< HEAD
     private final AdminGuard adminGuard;
 
     public UsuarioController(Banco banco, AtividadeService atividadeService, AdminGuard adminGuard) {
         this.banco = banco;
         this.atividadeService = atividadeService;
         this.adminGuard = adminGuard;
+=======
+
+    public UsuarioController(Banco banco, AtividadeService atividadeService) {
+        this.banco = banco;
+        this.atividadeService = atividadeService;
+>>>>>>> 9e135af (feat: histórico de atividades e registro de login)
     }
 
     public record CadastrarUsuarioRequest(
