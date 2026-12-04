@@ -1,5 +1,6 @@
 package br.com.chiken_pix_back.chikenpix.DTO;
 
+import br.com.chiken_pix_back.chikenpix.enumerations.Perfil;
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusConta;
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusTransacao;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoChavePix;
@@ -43,6 +44,7 @@ public final class FrontIntegrationDTOs {
             String cpf,
             String cnpj,
             String telefone,
+            Perfil perfil,
             ContaResponse conta
     ) {
         public static UsuarioLoginResponse from(Usuario u) {
@@ -53,6 +55,7 @@ public final class FrontIntegrationDTOs {
                     u.getCpf(),
                     u.getCnpj(),
                     u.getTelefone(),
+                    u.getPerfil(),
                     u.getConta() != null ? ContaResponse.from(u.getConta()) : null
             );
         }
