@@ -1,6 +1,7 @@
 package br.com.chiken_pix_back.chikenpix.model;
 
 import br.com.chiken_pix_back.chikenpix.enumerations.CanalNotificacao;
+import br.com.chiken_pix_back.chikenpix.enumerations.Perfil;
 import br.com.chiken_pix_back.chikenpix.utils.GeradorConta;
 import br.com.chiken_pix_back.chikenpix.exception.*;
 
@@ -33,6 +34,10 @@ public class Usuario {
     @Enumerated(EnumType.STRING)
     @Column(name = "canal_notificacao", nullable = false)
     @Getter @Setter private CanalNotificacao canalNotificacao = CanalNotificacao.NENHUM;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "perfil", nullable = false, length = 20)
+    @Getter @Setter private Perfil perfil = Perfil.CLIENTE;
 
     protected Usuario(){};
 
@@ -73,7 +78,7 @@ public class Usuario {
     }
 
     public static void validarCPF(String cpf) {
-      
+
         if(cpf != null && !cpf.isBlank()) {
             if(!cpf.trim().matches("^(\\d{11}|\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2})$")) {
                 throw new CPFInvalidoException("Error: CPF Inválido");
