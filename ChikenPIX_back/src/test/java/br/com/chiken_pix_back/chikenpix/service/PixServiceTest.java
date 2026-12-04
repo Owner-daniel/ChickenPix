@@ -46,7 +46,7 @@ class PixServiceTest {
         transacoes = mock(TransacaoRepository.class);
 
         banco = new Banco(usuarios, contas, chaves, transacoes);
-        pixService = new PixService(banco);
+        pixService = new PixService(banco, mock(AtividadeService.class));
 
         usuarioOrigem = criarUsuario("Origem", "origem@email.com", "11111111111");
         usuarioDestino = criarUsuario("Destino", "destino@email.com", "22222222222");
