@@ -50,7 +50,7 @@ public class AdminContaController {
                                             @RequestHeader("X-Usuario-Id") String adminId) {
         adminGuard.exigirAdmin(adminId);
 
-        contaAdminService.desbloquear(numeroConta);
+        contaAdminService.desbloquear(numeroConta, adminId);
         return ResponseEntity.noContent().build();
     }
 }
