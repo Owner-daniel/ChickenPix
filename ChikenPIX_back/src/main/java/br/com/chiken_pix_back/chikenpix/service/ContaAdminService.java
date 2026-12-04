@@ -1,6 +1,7 @@
 package br.com.chiken_pix_back.chikenpix.service;
 
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusConta;
+import br.com.chiken_pix_back.chikenpix.enumerations.TipoAtividade;
 import br.com.chiken_pix_back.chikenpix.model.ContaBancaria;
 import br.com.chiken_pix_back.chikenpix.repository.ContaBancariaRepository;
 import org.springframework.http.HttpStatus;
@@ -14,9 +15,11 @@ import java.util.List;
 public class ContaAdminService {
 
     private final ContaBancariaRepository contaRepository;
+    private final AtividadeService atividadeService;
 
-    public ContaAdminService(ContaBancariaRepository contaRepository) {
+    public ContaAdminService(ContaBancariaRepository contaRepository, AtividadeService atividadeService) {
         this.contaRepository = contaRepository;
+        this.atividadeService = atividadeService;
     }
 
     @Transactional(readOnly = true)
@@ -25,7 +28,7 @@ public class ContaAdminService {
     }
 
     @Transactional
-    public ContaBancaria desbloquear(String numeroConta) {
+    public ContaBancaria desbloquear(String numeroConta, String adminId) {
         ContaBancaria conta = contaRepository.findById(numeroConta)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conta não encontrada"));
 
@@ -33,8 +36,11 @@ public class ContaAdminService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A conta não está bloqueada");
         }
 
-        // Reutiliza a regra do domínio: volta para ATIVA, reativa as chaves Pix e zera errosSenha
         conta.desbloquear();
-        return contaRepository.save(conta);
+        ContaBancaria salva = contaRepository.save(conta);
+
+        atividadeService.registrar(adminId, TipoAtividade.DESBLOQUEIO,
+                "Conta " + numeroConta + " desbloqueada");
+        return salva;
     }
 }
