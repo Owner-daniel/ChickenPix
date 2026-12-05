@@ -11,6 +11,13 @@ export const adminService = {
             body: JSON.stringify({ email, senha }),
         }),
 
+    cadastrarAdmin: (adminId, dados) =>
+        apiRequest('/admin/auth/cadastrar', {
+            method: 'POST',
+            body: JSON.stringify(dados),
+            ...comAdmin(adminId),
+        }),
+
     listarContasBloqueadas: (adminId) =>
         apiRequest('/admin/contas/bloqueadas', comAdmin(adminId)),
 

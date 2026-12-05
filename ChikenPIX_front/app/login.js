@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -92,6 +91,11 @@ export default function Login() {
             <LinkVerde
                 texto="Ainda não tenho conta: Criar conta!"
                 onPress={() => router.replace('/cadastro/documento')}
+            />
+
+            <LinkVerde
+                texto="Acesso administrativo"
+                onPress={() => router.push('/admin/login')}
             />
         </TelaFluxo>
     );
