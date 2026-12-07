@@ -13,26 +13,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
-import { listarTransacoes, cancelarTransacao } from '../src/services/pixService';
-
-const AGENDAMENTOS_MOCK = [
-    {
-        id: 'mock-1',
-        destinatario: 'Rainam Maia Santos Souza',
-        chavePix: '12367667600',
-        valor: 120.5,
-        dataAgendada: '15/12/2026',
-        isMock: true,
-    },
-    {
-        id: 'mock-2',
-        destinatario: 'David Oliveira',
-        chavePix: 'david@email.com',
-        valor: 45.0,
-        dataAgendada: '22/12/2026',
-        isMock: true,
-    },
-];
+import { buscarExtrato, cancelarTransacao } from '../src/services/pixService';
+import { useSessao } from '../src/context/SessaoContext';
 
 function formatarMoeda(valor) {
     return Number(valor ?? 0).toLocaleString('pt-BR', {
@@ -63,28 +45,12 @@ function formatarDataExibicao(valorData) {
 }
 
 function normalizarAgendamento(transacao) {
-    const destinoNome =
-        transacao?.destinatario ||
-        transacao?.destino?.usuario?.nome ||
-        transacao?.destino?.nome ||
-        transacao?.chaveDestino ||
-        'Destinatário';
-
-    const chave =
-        transacao?.chavePix ||
-        transacao?.chaveDestino ||
-        transacao?.destino?.numeroConta ||
-        '—';
-
     return {
-        id: String(transacao?.id ?? transacao?.transacaoId ?? Math.random()),
-        destinatario: destinoNome,
-        chavePix: chave,
-        valor: Number(transacao?.valor ?? 0),
-        dataAgendada: formatarDataExibicao(
-            transacao?.dataAgendada || transacao?.dataAgendamento || transacao?.dataHora
-        ),
-        isMock: false,
+        id: String(transacao.id),
+        destinatario: transacao.contraparteNome || 'Destinatário',
+        chavePix: transacao.contraparteConta ? `Conta ${transacao.contraparteConta}` : '—',
+        valor: Number(transacao.valor ?? 0),
+        dataAgendada: formatarDataExibicao(transacao.dataHora),
     };
 }
 
@@ -124,9 +90,12 @@ function validarDataFutura(dataStr) {
 export default function PixAgendado() {
     const router = useRouter();
     const params = useLocalSearchParams();
-    const origem = params?.origem ? String(params.origem).trim() : '';
+    const { sessao } = useSessao();
+    const origem =
+        (params?.origem ? String(params.origem).trim() : '') ||
+        String(sessao?.conta?.numeroConta || '');
 
-    const [agendamentos, setAgendamentos] = useState(AGENDAMENTOS_MOCK);
+    const [agendamentos, setAgendamentos] = useState([]);
     const [carregando, setCarregando] = useState(false);
     const [dataAgendamento, setDataAgendamento] = useState('');
     const [erroData, setErroData] = useState('');
@@ -134,30 +103,26 @@ export default function PixAgendado() {
     const [cancelandoId, setCancelandoId] = useState(null);
 
     const carregarAgendamentos = useCallback(async () => {
+        if (!origem) {
+            setAgendamentos([]);
+            setErroLista('Não foi possível identificar a conta. Volte e tente novamente.');
+            return;
+        }
+
         setCarregando(true);
         setErroLista('');
         try {
-            const resposta = await listarTransacoes();
-            const listaBruta = Array.isArray(resposta)
-                ? resposta
-                : resposta?.transacoes ?? resposta?.content ?? [];
+            const resposta = await buscarExtrato(origem);
+            const lista = Array.isArray(resposta) ? resposta : resposta?.content ?? [];
 
-            const filtradas = listaBruta.filter((t) => {
-                const statusOk = t?.status === 'AGENDADA';
-                if (!statusOk) return false;
-                if (!origem) return true;
-                const contaOrigemTransacao = t?.origem?.numeroConta || t?.numeroContaOrigem;
-                return !contaOrigemTransacao || String(contaOrigemTransacao) === origem;
-            });
+            const agendados = lista
+                .filter((t) => t?.status === 'AGENDADA' && t?.direcao === 'ENVIADO')
+                .sort((a, b) => new Date(a.dataHora) - new Date(b.dataHora));
 
-            if (filtradas.length > 0) {
-                setAgendamentos(filtradas.map(normalizarAgendamento));
-            } else {
-                setAgendamentos(AGENDAMENTOS_MOCK);
-            }
+            setAgendamentos(agendados.map(normalizarAgendamento));
         } catch (err) {
-            console.warn('Fallback mock ativado ao listar transações:', err?.message);
-            setAgendamentos(AGENDAMENTOS_MOCK);
+            setAgendamentos([]);
+            setErroLista(err?.message || 'Não foi possível carregar os Pix agendados.');
         } finally {
             setCarregando(false);
         }
@@ -199,9 +164,7 @@ export default function PixAgendado() {
         setErroLista('');
 
         try {
-            if (!item.isMock) {
-                await cancelarTransacao(item.id);
-            }
+            await cancelarTransacao(item.id);
             setAgendamentos((prev) => prev.filter((a) => a.id !== item.id));
         } catch (err) {
             const msg = err?.message || 'Não foi possível cancelar o agendamento.';

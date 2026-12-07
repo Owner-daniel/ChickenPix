@@ -99,7 +99,7 @@ export default function OpcoesPix() {
             <View style={styles.secao}>
               <Text style={styles.secaoTitulo}>Suporte</Text>
 
-              <TouchableOpacity style={styles.opcaoRowSemBorda} activeOpacity={0.6} onPress={emBreve}>
+              <TouchableOpacity style={styles.opcaoRowSemBorda} activeOpacity={0.6} onPress={() => ir('/contestacao')}>
                 <View style={styles.opcaoEsquerda}>
                   <MaterialCommunityIcons name="alert-octagon-outline" size={24} color="#000000" />
                   <Text style={styles.opcaoTexto}>Contestação de transações Pix</Text>
