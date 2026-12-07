@@ -82,10 +82,10 @@ export default function LoginAdmin() {
                 onPress={() => router.replace('/login')}
             />
 
-            <LinkVerde
-                texto="Cadastrar novo administrador"
-                onPress={() => router.push('/admin/cadastrar')}
-            />
+            {/*<LinkVerde*/}
+            {/*    texto="Cadastrar novo administrador"*/}
+            {/*    onPress={() => router.push('/admin/cadastrar')}*/}
+            {/*/>*/}
         </TelaFluxo>
     );
 }

@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { consultarChave } from '../src/services/chaveService';
+import ModalAvisoPix, { identificarBloqueioPix } from '../src/components/modalAvisoPix';
 
 // TODO: substituir pelos dados que virão da integração de contatos
 const CONTATOS_MOCK = [
@@ -33,6 +34,7 @@ export default function Transferir() {
 
   const [chaveDestino, setChaveDestino] = useState('');
   const [consultando, setConsultando] = useState(false);
+  const [avisoBloqueio, setAvisoBloqueio] = useState(null);
 
   const fecharTela = () => {
     if (router.canGoBack()) {
@@ -70,7 +72,12 @@ export default function Transferir() {
       const dest = await consultarChave(chaveLimpa);
       irParaValor({ nome: dest.nome, chave: chaveLimpa, cpf: dest.cpf, tipo: dest.tipo });
     } catch (err) {
-      Alert.alert('Chave não encontrada', err?.message || 'Confira a chave e tente novamente.');
+      const bloqueio = identificarBloqueioPix(err);
+      if (bloqueio) {
+        setAvisoBloqueio(bloqueio);
+      } else {
+        Alert.alert('Chave não encontrada', err?.message || 'Confira a chave e tente novamente.');
+      }
     } finally {
       setConsultando(false);
     }
@@ -79,6 +86,13 @@ export default function Transferir() {
   return (
       <SafeAreaView style={styles.safeArea}>
         <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+
+        <ModalAvisoPix
+            visible={!!avisoBloqueio}
+            titulo={avisoBloqueio?.titulo}
+            mensagem={avisoBloqueio?.mensagem}
+            onClose={() => setAvisoBloqueio(null)}
+        />
 
         <ScrollView
             style={styles.container}

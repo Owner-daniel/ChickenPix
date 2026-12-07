@@ -23,6 +23,7 @@ import {
   cancelarTransacao,
 } from '../src/services/pixService';
 import { formatarChave, formatarNome } from '../src/utils/formatarChave';
+import ModalAvisoPix, { identificarBloqueioPix } from '../src/components/modalAvisoPix';
 
 function formatarInputData(texto) {
   const digitos = String(texto ?? '').replace(/\D/g, '').slice(0, 8);
@@ -113,6 +114,7 @@ export default function ConfirmarTransferencia() {
   const [enviando, setEnviando] = useState(false);
   const [transacaoId, setTransacaoId] = useState(null);
   const [sucessoVisivel, setSucessoVisivel] = useState(false);
+  const [avisoBloqueio, setAvisoBloqueio] = useState(null);
 
   const isAgendado = Boolean(dataAgendadaConfirmada);
 
@@ -198,7 +200,12 @@ export default function ConfirmarTransferencia() {
       setErroSenha('');
       setModalSenhaVisible(true);
     } catch (err) {
-      Alert.alert('Não foi possível iniciar o Pix', err?.message || 'Tente novamente.');
+      const bloqueio = identificarBloqueioPix(err);
+      if (bloqueio) {
+        setAvisoBloqueio(bloqueio);
+      } else {
+        Alert.alert('Não foi possível iniciar o Pix', err?.message || 'Tente novamente.');
+      }
     } finally {
       setCriando(false);
     }
@@ -252,6 +259,18 @@ export default function ConfirmarTransferencia() {
       setSucessoVisivel(true);
     } catch (err) {
       const mensagemErro = err?.message || '';
+      const bloqueio = identificarBloqueioPix(err);
+      if (bloqueio) {
+        setModalSenhaVisible(false);
+        setSenha('');
+        try {
+          if (transacaoId) await cancelarTransacao(transacaoId);
+        } catch {}
+        setTransacaoId(null);
+        setAvisoBloqueio(bloqueio);
+        return;
+      }
+
       if (
           err?.status === 401 ||
           /senha incorreta|senha inv[aá]lida|n[aã]o autorizad/i.test(mensagemErro)
@@ -421,6 +440,14 @@ export default function ConfirmarTransferencia() {
             </View>
           </View>
         </Modal>
+
+        {/* Aviso: chave suspensa / conta bloqueada */}
+        <ModalAvisoPix
+            visible={!!avisoBloqueio}
+            titulo={avisoBloqueio?.titulo}
+            mensagem={avisoBloqueio?.mensagem}
+            onClose={() => setAvisoBloqueio(null)}
+        />
 
         {/* Modal de confirmação por senha e tela de sucesso */}
         <Modal

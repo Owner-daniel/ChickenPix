@@ -22,7 +22,7 @@ const SECOES = [
     {
         titulo: 'Suporte',
         itens: [
-            { titulo: 'Contestações Pix', descricao: 'Aceitar ou negar pedidos de estorno', rota: '/admin/contestacoes' },
+            // { titulo: 'Contestações Pix', descricao: 'Aceitar ou negar pedidos de estorno', rota: '/admin/contestacoes' },
             { titulo: 'Histórico de atividades', descricao: 'Logins, transferências e alterações', rota: '/admin/atividades' },
         ],
     },
