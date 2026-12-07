@@ -3,6 +3,7 @@ package br.com.chiken_pix_back.chikenpix.DTO;
 import br.com.chiken_pix_back.chikenpix.enumerations.Perfil;
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusConta;
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusTransacao;
+import br.com.chiken_pix_back.chikenpix.enumerations.TipoTransacao;
 import br.com.chiken_pix_back.chikenpix.enumerations.TipoChavePix;
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusChavePix;
 import br.com.chiken_pix_back.chikenpix.model.ChavePix;
@@ -101,7 +102,8 @@ public final class FrontIntegrationDTOs {
             LocalDateTime dataHora,
             String direcao,
             String contraparteNome,
-            String contraparteConta
+            String contraparteConta,
+            TipoTransacao tipo
     ) {
         public static NotificacaoTransacaoResponse from(Transacao t, String numeroContaLogada) {
             boolean enviada = t.getOrigem() != null
@@ -119,7 +121,8 @@ public final class FrontIntegrationDTOs {
                     t.getDataExibicao(),
                     enviada ? "ENVIADO" : "RECEBIDO",
                     nome,
-                    conta
+                    conta,
+                    t.getTipo()
             );
         }
     }

@@ -7,6 +7,7 @@ public enum TipoAtividade {
     BLOQUEIO,
     DESBLOQUEIO,
     SUSPENSAO,
+    REATIVACAO,
     EDICAO,
     REMOCAO
 }

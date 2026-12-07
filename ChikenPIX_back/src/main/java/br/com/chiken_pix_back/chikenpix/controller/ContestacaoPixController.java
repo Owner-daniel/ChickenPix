@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @RestController
 @RequestMapping("/contestacoes-pix")
@@ -34,5 +35,13 @@ public class ContestacaoPixController {
                                      @RequestBody CriarContestacaoRequest req) {
         ContestacaoPix c = contestacaoPixService.criar(usuarioId, req.transacaoId(), req.motivo());
         return ContestacaoResponse.from(c);
+    }
+
+    // Contestações feitas pelo próprio usuário (mais recentes primeiro)
+    @GetMapping
+    public List<ContestacaoResponse> minhas(@RequestHeader("X-Usuario-Id") String usuarioId) {
+        return contestacaoPixService.listarDoUsuario(usuarioId).stream()
+                .map(ContestacaoResponse::from)
+                .toList();
     }
 }

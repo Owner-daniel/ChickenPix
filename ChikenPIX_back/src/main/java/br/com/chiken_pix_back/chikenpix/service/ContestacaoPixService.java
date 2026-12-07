@@ -2,6 +2,7 @@ package br.com.chiken_pix_back.chikenpix.service;
 
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusContestacao;
 import br.com.chiken_pix_back.chikenpix.enumerations.StatusTransacao;
+import br.com.chiken_pix_back.chikenpix.enumerations.TipoTransacao;
 import br.com.chiken_pix_back.chikenpix.model.Banco;
 import br.com.chiken_pix_back.chikenpix.model.ContaBancaria;
 import br.com.chiken_pix_back.chikenpix.model.ContestacaoPix;
@@ -43,6 +44,10 @@ public class ContestacaoPixService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente o pagador pode contestar esta transação");
         }
 
+        if (transacao.getTipo() != TipoTransacao.PIX_ENVIADO) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este tipo de transação não pode ser contestado");
+        }
+
         if (transacao.getStatus() != StatusTransacao.CONCLUIDA) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Somente transações concluídas podem ser contestadas");
         }
@@ -52,6 +57,11 @@ public class ContestacaoPixService {
         }
 
         return contestacaoRepository.save(new ContestacaoPix(transacao, usuario, motivo.trim()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContestacaoPix> listarDoUsuario(String usuarioId) {
+        return contestacaoRepository.findByUsuario_IdOrderByDataPedidoDesc(usuarioId);
     }
 
     @Transactional(readOnly = true)

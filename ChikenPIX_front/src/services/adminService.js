@@ -42,6 +42,18 @@ export const adminService = {
             ...comAdmin(adminId),
         }),
 
+    reativarChave: (adminId, chaveId) =>
+        apiRequest(`/admin/chaves-pix/${chaveId}/reativar`, {
+            method: 'PATCH',
+            ...comAdmin(adminId),
+        }),
+
+    reativarChavesDoCpf: (adminId, cpf) =>
+        apiRequest(`/admin/chaves-pix/usuarios/${cpf}/reativar`, {
+            method: 'PATCH',
+            ...comAdmin(adminId),
+        }),
+
     relatorioPorUsuario: (adminId, usuarioId) =>
         apiRequest(`/admin/relatorios/transacoes/usuario/${usuarioId}`, comAdmin(adminId)),
 

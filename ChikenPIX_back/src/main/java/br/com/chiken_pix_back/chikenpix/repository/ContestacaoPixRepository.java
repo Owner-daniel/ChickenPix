@@ -12,5 +12,7 @@ public interface ContestacaoPixRepository extends JpaRepository<ContestacaoPix, 
 
     List<ContestacaoPix> findByStatusOrderByDataPedidoAsc(StatusContestacao status);
 
+    List<ContestacaoPix> findByUsuario_IdOrderByDataPedidoDesc(String usuarioId);
+
     boolean existsByTransacao_IdAndStatus(String transacaoId, StatusContestacao status);
 }

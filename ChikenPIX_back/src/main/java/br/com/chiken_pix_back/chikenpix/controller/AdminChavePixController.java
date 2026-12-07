@@ -71,4 +71,20 @@ public class AdminChavePixController {
         chavePixAdminService.suspenderTodasDoCpf(cpf, adminId);
         return ResponseEntity.noContent().build();
     }
+
+    @PatchMapping("/{id}/reativar")
+    public ResponseEntity<Void> reativarUma(@PathVariable Long id,
+                                            @RequestHeader("X-Usuario-Id") String adminId) {
+        adminGuard.exigirAdmin(adminId);
+        chavePixAdminService.reativarChave(id, adminId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/usuarios/{cpf}/reativar")
+    public ResponseEntity<Void> reativarTodasDoCpf(@PathVariable String cpf,
+                                                   @RequestHeader("X-Usuario-Id") String adminId) {
+        adminGuard.exigirAdmin(adminId);
+        chavePixAdminService.reativarTodasDoCpf(cpf, adminId);
+        return ResponseEntity.noContent().build();
+    }
 }
